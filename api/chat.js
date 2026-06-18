@@ -3,7 +3,7 @@ const OpenAI = require('openai');
 // ── Groq AI client
 const openai = new OpenAI({
   baseURL: 'https://api.groq.com/openai/v1',
-  apiKey: process.env.GROQ_API_KEY || 'dummy-key',
+  apiKey: process.env.GROQ_API_KEY,  // NO fallback dummy key
 });
 
 const systemPrompts = {
@@ -66,6 +66,15 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+  // ✅ Guard: check key exists before doing anything
+  if (!process.env.GROQ_API_KEY) {
+    console.error('❌ GROQ_API_KEY is not set in environment variables');
+    return res.status(500).json({
+      error: 'Server misconfiguration: GROQ_API_KEY is missing. Please contact the admin.',
+      success: false
+    });
+  }
+
   const { message, language = 'en', history = [] } = req.body;
   if (!message) return res.status(400).json({ error: 'Message required' });
 
@@ -93,7 +102,16 @@ module.exports = async (req, res) => {
     res.status(200).json({ text: aiResponse, success: true });
 
   } catch (error) {
-    console.error('Error:', error.message);
+    console.error('Groq API Error:', error.message);
+
+    // Friendly error message for invalid/expired key
+    if (error.status === 401 || error.message.includes('401') || error.message.includes('API key')) {
+      return res.status(401).json({
+        error: 'Invalid or expired Groq API key. Please update it in Vercel environment variables.',
+        success: false
+      });
+    }
+
     res.status(500).json({ error: error.message, success: false });
   }
 };
