@@ -1,5 +1,4 @@
 const path = require('node:path');
-const { PDFParse } = require('pdf-parse');
 const mammoth = require('mammoth');
 const WordExtractor = require('word-extractor');
 
@@ -20,6 +19,7 @@ class DocumentInputError extends Error {
 const extractText = async (fileName, buffer) => {
   const extension = path.extname(fileName).toLowerCase();
   if (extension === '.pdf') {
+    const { PDFParse } = require('pdf-parse');
     let parser;
     try {
       parser = new PDFParse({ data: buffer });
