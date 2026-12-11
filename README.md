@@ -74,14 +74,13 @@ Install dependencies with `npm install`, then start the app and local chat API w
 
 Set `GOOGLE_API_KEY` in the environment before starting the development server. `GEMINI_API_KEY` is also accepted. The key stays on the server and is not sent to the browser.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare Workers
 
 1. Push this repository to GitHub.
-2. In Cloudflare, open **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**.
-3. Choose `itzMANAV07/codesikho` and the `main` branch.
-4. Set the build command to `npm run build` and the build output directory to `build`.
-5. In the Pages project, open **Settings** → **Variables and Secrets**. Add `GOOGLE_API_KEY` as a secret for production (and preview if you use preview deployments). Never put the key in the React code or a `REACT_APP_` variable.
-6. Deploy. Cloudflare builds the React site and deploys `functions/api/chat.js` as `/api/chat`.
-7. Open the `*.pages.dev` URL and try a chat. Later pushes to `main` deploy automatically.
+2. In Cloudflare, connect the `itzMANAV07/codesikho` repository to the existing `codesikho` Worker.
+3. Set the build command to `npm run build` and the deploy command to `npx wrangler deploy`.
+4. Keep the root directory blank. `wrangler.toml` points the Worker at `worker.js` and serves the `build` folder as static assets.
+5. In the Worker settings, open **Settings** → **Variables and Secrets**. Add `GOOGLE_API_KEY` as an encrypted secret. Never put the key in React code or a `REACT_APP_` variable.
+6. Deploy and open the Worker’s `*.workers.dev` URL to try a chat. Later pushes to `main` deploy automatically.
 
-The Pages Function uses the Node.js compatibility flag in `wrangler.toml` to read PDF and Word files. Scanned PDFs without selectable text are not supported.
+The Worker uses the Node.js compatibility flag in `wrangler.toml` to read PDF and Word files. Scanned PDFs without selectable text are not supported.
