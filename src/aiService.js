@@ -1,6 +1,7 @@
 export const getAIResponse = async (userMessage, language = 'en', conversationHistory = [], options = {}) => {
   try {
-    const response = await fetch('/api/chat', {
+    const chatApiUrl = process.env.REACT_APP_CHAT_API_URL || '/api/chat';
+    const response = await fetch(chatApiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
