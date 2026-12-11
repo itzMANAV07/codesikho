@@ -521,7 +521,7 @@ export default function App() {
     try {
       let key;
       if (pinDialogMode === 'setupLock') {
-        if (!/^\d{6,12}$/.test(pinEntry)) throw new Error('Choose a PIN with 6–12 digits.');
+        if (!/^\d{4}$/.test(pinEntry)) throw new Error('Choose a 4-digit PIN.');
         if (pinEntry !== pinConfirm) throw new Error('The PINs do not match.');
         const created = await createChatPin(pinEntry);
         try { localStorage.setItem(STORAGE_KEYS.pin, JSON.stringify(created.metadata)); }
@@ -533,7 +533,8 @@ export default function App() {
         return;
       }
 
-      if (!/^\d{6,12}$/.test(pinEntry)) throw new Error('Enter your 6–12 digit PIN.');
+      // Keep accepting older 6–12 digit PINs so existing locked chats remain accessible.
+      if (!/^(?:\d{4}|\d{6,12})$/.test(pinEntry)) throw new Error('Enter your 4-digit PIN.');
       key = await verifyChatPin(pinEntry, pinMetadata);
       if (!key) throw new Error('That PIN is incorrect.');
 
@@ -1026,7 +1027,7 @@ export default function App() {
             </section>
 
             <section className="settings-section lock-settings" aria-labelledby="lock-title">
-              <div><h3 id="lock-title">Lock this chat</h3><p>{locked ? 'This chat is encrypted on this device and stays in Locked chats until you unlock it.' : 'A 6–12 digit PIN encrypts this chat and moves it into the Locked chats folder.'}</p></div>
+              <div><h3 id="lock-title">Lock this chat</h3><p>{locked ? 'This chat is encrypted on this device and stays in Locked chats until you unlock it.' : 'A 4-digit PIN encrypts this chat and moves it into the Locked chats folder.'}</p></div>
               <button type="button" className={`lock-switch ${locked ? 'on' : ''}`} role="switch" aria-checked={locked} disabled={!msgs.length} onClick={requestChatLockChange} aria-label={locked ? 'Unlock this chat' : 'Lock this chat'}>
                 <span/>
               </button>
@@ -1042,15 +1043,15 @@ export default function App() {
             <div className="share-dialog-head">
               <div>
                 <h2 id="pin-title">{pinDialogMode === 'setupLock' ? 'Set a PIN' : pinDialogMode === 'openFolder' ? 'Open Locked chats' : pinDialogMode === 'unlockChat' ? 'Unlock chat' : 'Confirm your PIN'}</h2>
-                <p>{pinDialogMode === 'setupLock' ? 'Choose 6–12 digits. This PIN encrypts locked chats on this device.' : 'Enter your PIN to continue.'}</p>
+                <p>{pinDialogMode === 'setupLock' ? 'Choose 4 digits. This PIN encrypts locked chats on this device.' : 'Enter your PIN to continue.'}</p>
               </div>
               <button type="button" className="icon-btn" disabled={pinBusy} onClick={() => { setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setPinError(''); }} aria-label="Close PIN dialog">×</button>
             </div>
             <label className="share-field-label" htmlFor="chat-pin">PIN</label>
-            <input id="chat-pin" className="pin-input" type="password" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pinEntry} onChange={event => setPinEntry(event.target.value.replace(/\D/g, '').slice(0, 12))} autoFocus required/>
+            <input id="chat-pin" className="pin-input" type="password" inputMode="numeric" autoComplete="one-time-code" pattern={pinDialogMode === 'setupLock' ? '[0-9]{4}' : '(?:[0-9]{4}|[0-9]{6,12})'} minLength={4} maxLength={pinDialogMode === 'setupLock' ? 4 : 12} value={pinEntry} onChange={event => setPinEntry(event.target.value.replace(/\D/g, '').slice(0, pinDialogMode === 'setupLock' ? 4 : 12))} autoFocus required/>
             {pinDialogMode === 'setupLock' && <>
               <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-confirm">Confirm PIN</label>
-              <input id="chat-pin-confirm" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6,12}" minLength={6} maxLength={12} value={pinConfirm} onChange={event => setPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 12))} required/>
+              <input id="chat-pin-confirm" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={pinConfirm} onChange={event => setPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
               <p className="pin-warning">If you forget this PIN, encrypted chats cannot be recovered. Your PIN is not uploaded.</p>
             </>}
             {pinError && <p className="pin-error" role="alert">{pinError}</p>}
