@@ -292,6 +292,8 @@ export default function App() {
   const [pinDialogMode, setPinDialogMode] = useState('');
   const [pinEntry, setPinEntry]       = useState('');
   const [pinConfirm, setPinConfirm]   = useState('');
+  const [newPinEntry, setNewPinEntry] = useState('');
+  const [forgotPinConfirmed, setForgotPinConfirmed] = useState(false);
   const [pinError, setPinError]       = useState('');
   const [pinBusy, setPinBusy]         = useState(false);
   const [lockedFolderOpen, setLockedFolderOpen] = useState(false);
@@ -354,9 +356,13 @@ export default function App() {
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chats)); } catch { /* Storage may be disabled or full. */ } }, [chats]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.language, JSON.stringify(lang)); } catch { /* Storage may be disabled. */ } }, [lang]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(dark)); } catch { /* Storage may be disabled. */ } }, [dark]);
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171b18' : '#f6f5f0');
+  }, [dark]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chatBackground, JSON.stringify(chatBackground)); } catch { /* Storage may be disabled. */ } }, [chatBackground]);
   useEffect(() => { try { localStorage.removeItem('codesikho.chatImage.v1'); } catch { /* Ignore unavailable local storage. */ } }, []);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.pin, JSON.stringify(pinMetadata)); } catch { /* Keep PIN settings local to this browser. */ } }, [pinMetadata]);
+
 
   // Close lang dropdown when clicking outside
   useEffect(() => {
@@ -417,30 +423,47 @@ export default function App() {
   };
 
   /* ── Chat management ── */
-  const newChat = () => {
+  const newChat = async () => {
     setAnimateMessageId(null);
-    if (msgs.length > 0) saveCurrentChat();
+    if (msgs.length > 0) await saveCurrentChat();
     setMsgs([]); setHistory([]); setActiveChatId(null); setLocked(false); setActiveLockedId(null);
     setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
     setInput(''); setAttachments([]); setError('');
     if (taRef.current) taRef.current.style.height = 'auto';
   };
 
-  const saveCurrentChat = (currentMsgs = msgs, currentHistory = history, currentLocked = locked) => {
-    if (currentMsgs.length === 0 || locked) return;
-    const id    = activeChatId || Date.now();
+  const saveCurrentChat = async (currentMsgs = msgs, currentHistory = history, currentLocked = locked) => {
+    if (currentMsgs.length === 0) return true;
     const title = getTitle(currentMsgs);
-    setChats(prev => {
-      const exists = prev.find(c => c.id === id);
-      if (exists) return prev.map(c => c.id === id ? {...c, title, messages: currentMsgs, history: currentHistory, lang, locked: currentLocked} : c);
-      return [{ id, title, messages: currentMsgs, history: currentHistory, lang, locked: currentLocked }, ...prev];
-    });
+    if (currentLocked && activeLockedId) {
+      if (!pinKey) { setError('Open Locked chats with your PIN before changing this conversation.'); return false; }
+      const payload = { id: activeLockedId, title, messages: currentMsgs, history: currentHistory, lang };
+      try {
+        const encrypted = await encryptChat(payload, pinKey);
+        const nextChats = chats.map(chat => chat.id === activeLockedId ? encrypted : chat);
+        localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats));
+        setChats(nextChats);
+        setUnlockedChats(previous => previous.map(chat => chat.id === activeLockedId ? payload : chat));
+        return true;
+      } catch {
+        setError('Could not save changes to this locked chat on your device.');
+        return false;
+      }
+    }
+    const id = activeChatId || Date.now();
+    const existing = chats.find(chat => chat.id === id);
+    const entry = { id, title, messages: currentMsgs, history: currentHistory, lang, locked: false };
+    const nextChats = existing
+      ? chats.map(chat => chat.id === id ? { ...chat, ...entry } : chat)
+      : [entry, ...chats];
+    setChats(nextChats);
     setActiveChatId(id);
+    return true;
   };
 
-  const loadChat = (chat) => {
+  const loadChat = async (chat) => {
     setAnimateMessageId(null);
-    if (msgs.length > 0) saveCurrentChat();
+    if (msgs.length > 0) await saveCurrentChat();
     setMsgs(chat.messages || []); setHistory(chat.history || []);
     setLang(chat.lang || 'en'); setActiveChatId(chat.id); setLocked(false); setActiveLockedId(null);
     setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
@@ -457,7 +480,7 @@ export default function App() {
   const beginPinEntry = mode => {
     setSettingsOpen(false);
     setPinDialogMode(mode);
-    setPinEntry(''); setPinConfirm(''); setPinError('');
+    setPinEntry(''); setPinConfirm(''); setNewPinEntry(''); setForgotPinConfirmed(false); setPinError('');
   };
 
   const lockActiveChat = async key => {
@@ -475,8 +498,9 @@ export default function App() {
     setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setSettingsOpen(false);
   };
 
-  const openLockedFolder = () => {
+  const openLockedFolder = async () => {
     if (lockedFolderOpen) {
+      if (activeLockedId && msgs.length) await saveCurrentChat();
       setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
       if (activeLockedId) {
         setMsgs([]); setHistory([]); setActiveChatId(null); setActiveLockedId(null); setLocked(false);
@@ -488,9 +512,9 @@ export default function App() {
     beginPinEntry('openFolder');
   };
 
-  const loadLockedChat = chat => {
+  const loadLockedChat = async chat => {
     setAnimateMessageId(null);
-    if (msgs.length && !locked) saveCurrentChat();
+    if (msgs.length) await saveCurrentChat();
     setMsgs(chat.messages); setHistory(chat.history || []); setLang(chat.lang || 'en');
     setActiveChatId(chat.id); setActiveLockedId(chat.id); setLocked(true);
     setAttachments([]);
@@ -519,6 +543,23 @@ export default function App() {
     if (pinBusy) return;
     setPinBusy(true); setPinError('');
     try {
+      if (pinDialogMode === 'forgotPinConfirm') {
+        if (!forgotPinConfirmed) throw new Error('Confirm that you understand locked chats will be deleted.');
+        const nextChats = chats.filter(chat => !(chat.locked && chat.encrypted));
+        try {
+          localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats));
+          localStorage.removeItem(STORAGE_KEYS.pin);
+        } catch {
+          throw new Error('Could not reset PIN data on this device. Please check available storage and try again.');
+        }
+        setChats(nextChats); setPinMetadata(null); setUnlockedChats([]); setLockedFolderOpen(false); setPinKey(null);
+        if (activeLockedId) {
+          setMsgs([]); setHistory([]); setActiveChatId(null); setActiveLockedId(null); setLocked(false); setAnimateMessageId(null);
+        }
+        setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setNewPinEntry(''); setForgotPinConfirmed(false);
+        return;
+      }
+
       let key;
       if (pinDialogMode === 'setupLock') {
         if (!/^\d{4}$/.test(pinEntry)) throw new Error('Choose a 4-digit PIN.');
@@ -538,13 +579,38 @@ export default function App() {
       key = await verifyChatPin(pinEntry, pinMetadata);
       if (!key) throw new Error('That PIN is incorrect.');
 
-      if (pinDialogMode === 'lockChat') {
+      if (pinDialogMode === 'changePin') {
+        if (!/^\d{4}$/.test(newPinEntry)) throw new Error('Choose a new 4-digit PIN.');
+        if (newPinEntry !== pinConfirm) throw new Error('The new PINs do not match.');
+        const created = await createChatPin(newPinEntry);
+        const encryptedChats = chats.filter(chat => chat.locked && chat.encrypted);
+        const decrypted = await Promise.all(encryptedChats.map(chat => decryptChat(chat, key)));
+        const encryptedById = new Map();
+        for (const chat of decrypted) encryptedById.set(chat.id, await encryptChat(chat, created.key));
+        const nextChats = chats.map(chat => encryptedById.get(chat.id) || chat);
+        const previousChats = localStorage.getItem(STORAGE_KEYS.chats);
+        const previousPin = localStorage.getItem(STORAGE_KEYS.pin);
+        try {
+          localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats));
+          localStorage.setItem(STORAGE_KEYS.pin, JSON.stringify(created.metadata));
+        } catch {
+          try {
+            if (previousChats === null) localStorage.removeItem(STORAGE_KEYS.chats);
+            else localStorage.setItem(STORAGE_KEYS.chats, previousChats);
+            if (previousPin === null) localStorage.removeItem(STORAGE_KEYS.pin);
+            else localStorage.setItem(STORAGE_KEYS.pin, previousPin);
+          } catch { /* Best-effort rollback if device storage is unavailable. */ }
+          throw new Error('Could not save the new PIN. Your existing PIN and chats were kept.');
+        }
+        setChats(nextChats); setPinMetadata(created.metadata); setPinKey(created.key);
+        setUnlockedChats(decrypted); setPinDialogMode(''); setPinEntry(''); setNewPinEntry(''); setPinConfirm('');
+      } else if (pinDialogMode === 'lockChat') {
         await lockActiveChat(key);
       } else if (pinDialogMode === 'openFolder') {
         const encryptedChats = chats.filter(chat => chat.locked && chat.encrypted);
         const decrypted = await Promise.all(encryptedChats.map(chat => decryptChat(chat, key)));
         setPinKey(key); setUnlockedChats(decrypted); setLockedFolderOpen(true);
-        setPinDialogMode(''); setPinEntry(''); setPinConfirm('');
+        setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setNewPinEntry('');
       } else if (pinDialogMode === 'unlockChat') {
         const encrypted = chats.find(chat => chat.id === activeLockedId && chat.encrypted);
         if (!encrypted) throw new Error('This locked chat could not be found.');
@@ -556,7 +622,7 @@ export default function App() {
         setMsgs(decrypted.messages); setHistory(decrypted.history || []); setLang(decrypted.lang || 'en');
         setActiveChatId(decrypted.id); setActiveLockedId(null); setLocked(false);
         setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
-        setPinDialogMode(''); setPinEntry(''); setPinConfirm('');
+        setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setNewPinEntry('');
       }
     } catch (error) {
       setPinError(error.message?.includes('operation') ? 'That PIN did not unlock the folder. Check it and try again.' : (error.message || 'Could not unlock chats.'));
@@ -571,13 +637,12 @@ export default function App() {
     beginPinEntry(pinMetadata ? 'lockChat' : 'setupLock');
   };
 
-  const toggleBookmark = id => {
-    if (locked) return;
+  const toggleBookmark = async id => {
     const nextMsgs = msgs.map(message => message.id === id
       ? { ...message, bookmarked: !message.bookmarked }
       : message);
     setMsgs(nextMsgs);
-    saveCurrentChat(nextMsgs, history);
+    await saveCurrentChat(nextMsgs, history);
   };
 
   const jumpToMessage = id => {
@@ -585,9 +650,9 @@ export default function App() {
     window.requestAnimationFrame(() => messageRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   };
 
-  const openSavedAnswer = (chat, messageId) => {
+  const openSavedAnswer = async (chat, messageId) => {
     setPendingJumpId(messageId);
-    loadChat(chat);
+    await loadChat(chat);
   };
 
   const toggleSavedAnswers = chatId => {
@@ -633,7 +698,7 @@ export default function App() {
   };
 
   const summarizeChat = async () => {
-    if (!history.length || loading || locked) return;
+    if (!history.length || loading) return;
     setError('');
     setLoading(true);
     const prompt = 'Summarize the entire conversation so far for the student in 3–5 short bullet points. Include the key ideas and any important code fix. Keep it concise and use the current response language.';
@@ -642,7 +707,7 @@ export default function App() {
       const summary = { id: Date.now(), role: 'ai', text, time: ts(), isSummary: true };
       const nextMsgs = [...msgs, summary];
       setMsgs(nextMsgs);
-      saveCurrentChat(nextMsgs, history);
+      await saveCurrentChat(nextMsgs, history);
       setAnimateMessageId(summary.id);
     } catch {
       setError('Could not summarize this chat. Please try again.');
@@ -653,7 +718,7 @@ export default function App() {
 
   /* ── Send message ── */
   const send = async () => {
-    if ((!input.trim() && !attachments.length) || loading || locked) return;
+    if ((!input.trim() && !attachments.length) || loading) return;
     setError('');
 
     const pendingAttachments = attachments;
@@ -682,7 +747,7 @@ export default function App() {
       const finalHist = [...newHist, { role:'assistant', content: res }];
       setMsgs(finalMsgs);
       setHistory(finalHist);
-      saveCurrentChat(finalMsgs, finalHist);
+      await saveCurrentChat(finalMsgs, finalHist);
       setAnimateMessageId(aiMsg.id);
     } catch (err) {
       setMsgs(msgs);
@@ -707,10 +772,12 @@ export default function App() {
   const filteredRecentChats = normalizedSearch
     ? recentChats.filter(chat => `${chat.title || ''} ${(chat.messages || []).map(message => message.text || '').join(' ')}`.toLocaleLowerCase().includes(normalizedSearch))
     : recentChats;
+  const filteredUnlockedChats = normalizedSearch
+    ? unlockedChats.filter(chat => `${chat.title || ''} ${(chat.messages || []).map(message => message.text || '').join(' ')}`.toLocaleLowerCase().includes(normalizedSearch))
+    : unlockedChats;
   const lockedChatCount = chats.filter(chat => chat.locked && chat.encrypted).length;
   const chatPalette = paletteFor(chatBackground);
   const chatStyle = {
-    '--chat-bg': chatPalette.background,
     '--chat-text': chatPalette.text,
     '--chat-muted': chatPalette.muted,
     '--chat-accent': chatPalette.accent,
@@ -755,14 +822,14 @@ export default function App() {
                 </button>
                 {lockedFolderOpen && (
                   <div className="locked-folder-list">
-                    {unlockedChats.length ? unlockedChats.map(chat => (
+                    {filteredUnlockedChats.length ? filteredUnlockedChats.map(chat => (
                       <div key={chat.id} className="hist-item-row">
                         <button className={`hist-item ${activeLockedId === chat.id ? 'active' : ''}`} onClick={() => loadLockedChat(chat)}>
                           <LockIcon locked/><span className="hist-title">{chat.title}</span>
                         </button>
                         <button className="hist-del" onClick={event => deleteLockedChat(event, chat.id)} title="Delete locked chat" aria-label={`Delete locked chat ${chat.title}`}><TrashIcon/></button>
                       </div>
-                    )) : <p className="saved-empty">Locked chats will appear here.</p>}
+                    )) : <p className="saved-empty">{normalizedSearch ? 'No locked chats match your search.' : 'Locked chats will appear here.'}</p>}
                     <button className="folder-close" onClick={openLockedFolder}>Lock folder</button>
                   </div>
                 )}
@@ -846,8 +913,8 @@ export default function App() {
           <div className="tb-right">
             {msgs.length > 0 && (
               <div className="chat-actions">
-                <button className="chat-action" onClick={shareChat} disabled={locked} aria-label="Share this chat" title={locked ? 'Unlock this chat to share it' : 'Share this chat'}><ShareIcon/><span>Share</span></button>
-                <button className="chat-action" onClick={summarizeChat} disabled={loading || locked} aria-label="Summarize this chat" title={locked ? 'Unlock this chat to summarize' : 'Summarize this chat'}><SummaryIcon/><span>{loading ? 'Working…' : 'Summarize'}</span></button>
+                <button className="chat-action share-icon-action" onClick={shareChat} aria-label="Share this chat" title="Share this chat"><ShareIcon/></button>
+                <button className="chat-action" onClick={summarizeChat} disabled={loading} aria-label="Summarize this chat" title="Summarize this chat"><SummaryIcon/><span>{loading ? 'Working…' : 'Summarize'}</span></button>
               </div>
             )}
             <button className="theme-toggle" onClick={() => setDark(p => !p)} title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
@@ -914,7 +981,7 @@ export default function App() {
                   {m.role === 'ai' && (
                     <div className="av">
                       <div className="av-ai"><LogoAvatar size={24}/></div>
-                      <button className={`bookmark-btn ${m.bookmarked ? 'saved' : ''}`} onClick={() => toggleBookmark(m.id)} disabled={locked} aria-label={m.bookmarked ? 'Remove saved answer' : 'Save answer'} aria-pressed={Boolean(m.bookmarked)} title={locked ? 'Unlock this chat to change bookmarks' : (m.bookmarked ? 'Remove saved answer' : 'Save answer')}>
+                      <button className={`bookmark-btn ${m.bookmarked ? 'saved' : ''}`} onClick={() => toggleBookmark(m.id)} aria-label={m.bookmarked ? 'Remove saved answer' : 'Save answer'} aria-pressed={Boolean(m.bookmarked)} title={m.bookmarked ? 'Remove saved answer' : 'Save answer'}>
                         <BookmarkIcon filled={Boolean(m.bookmarked)}/>
                       </button>
                     </div>
@@ -961,12 +1028,7 @@ export default function App() {
             )}
 
             {/* Composer */}
-            {locked ? (
-              <div className="locked-composer" role="status">
-                <span><LockIcon locked/> This chat is PIN-protected.</span>
-                <button onClick={unlockActiveChat}>Unlock with PIN</button>
-              </div>
-            ) : <div className="composer">
+            <div className="composer">
               <AttachmentTray items={attachments} onRemove={removeAttachment}/>
               <div className="composer-box">
                   <label className={`attach-button ${loading ? 'disabled' : ''}`} title="Attach up to 3 PDF, Word, text, Markdown, or CSV files">
@@ -996,7 +1058,7 @@ export default function App() {
                     {inputLeft}
                   </span>
               </div>}
-            </div>}
+            </div>
           </>
         )}
       </main>
@@ -1011,7 +1073,7 @@ export default function App() {
 
             <section className="settings-section" aria-labelledby="background-title">
               <h3 id="background-title">Chat colors</h3>
-              <p>Choose a color theme for your messages and accents.</p>
+              <p>The page follows light or dark mode. Your color choice stays on message bubbles and accents.</p>
               <div className="appearance-grid" role="group" aria-label="Choose chat colors">
                 {chatBackgrounds.map(palette => (
                   <button key={palette.name} className={`appearance-option ${chatBackground === palette.background ? 'selected' : ''}`} onClick={() => setChatBackground(palette.background)} aria-pressed={chatBackground === palette.background}>
@@ -1027,11 +1089,15 @@ export default function App() {
             </section>
 
             <section className="settings-section lock-settings" aria-labelledby="lock-title">
-              <div><h3 id="lock-title">Lock this chat</h3><p>{locked ? 'This chat is encrypted on this device and stays in Locked chats until you unlock it.' : 'A 4-digit PIN encrypts this chat and moves it into the Locked chats folder.'}</p></div>
+              <div><h3 id="lock-title">Lock this chat</h3><p>{locked ? 'This chat stays encrypted in Locked chats. After opening the folder with your PIN, you can use it normally.' : 'A 4-digit PIN encrypts this chat and moves it into the Locked chats folder.'}</p></div>
               <button type="button" className={`lock-switch ${locked ? 'on' : ''}`} role="switch" aria-checked={locked} disabled={!msgs.length} onClick={requestChatLockChange} aria-label={locked ? 'Unlock this chat' : 'Lock this chat'}>
                 <span/>
               </button>
             </section>
+            {pinMetadata && <section className="settings-section pin-settings" aria-labelledby="pin-settings-title">
+              <div><h3 id="pin-settings-title">Locked chat PIN</h3><p>Change the 4-digit PIN used to open your Locked chats folder.</p></div>
+              <button type="button" className="pin-change-btn" onClick={() => beginPinEntry('changePin')}>Change PIN</button>
+            </section>}
             {!msgs.length && <p className="settings-footnote">Open a chat before locking it.</p>}
           </section>
         </div>
@@ -1042,20 +1108,30 @@ export default function App() {
           <form className="share-dialog pin-dialog" onSubmit={submitPin} role="dialog" aria-modal="true" aria-labelledby="pin-title">
             <div className="share-dialog-head">
               <div>
-                <h2 id="pin-title">{pinDialogMode === 'setupLock' ? 'Set a PIN' : pinDialogMode === 'openFolder' ? 'Open Locked chats' : pinDialogMode === 'unlockChat' ? 'Unlock chat' : 'Confirm your PIN'}</h2>
-                <p>{pinDialogMode === 'setupLock' ? 'Choose 4 digits. This PIN encrypts locked chats on this device.' : 'Enter your PIN to continue.'}</p>
+                <h2 id="pin-title">{pinDialogMode === 'setupLock' ? 'Set a PIN' : pinDialogMode === 'openFolder' ? 'Open Locked chats' : pinDialogMode === 'unlockChat' ? 'Unlock chat' : pinDialogMode === 'changePin' ? 'Change PIN' : pinDialogMode === 'forgotPinConfirm' ? 'Reset your PIN' : 'Confirm your PIN'}</h2>
+                <p>{pinDialogMode === 'setupLock' ? 'Choose 4 digits. This PIN encrypts locked chats on this device.' : pinDialogMode === 'changePin' ? 'Enter your current PIN, then choose a new one.' : pinDialogMode === 'forgotPinConfirm' ? 'A PIN cannot be recovered on this device.' : 'Enter your PIN to continue.'}</p>
               </div>
-              <button type="button" className="icon-btn" disabled={pinBusy} onClick={() => { setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setPinError(''); }} aria-label="Close PIN dialog">×</button>
+              <button type="button" className="icon-btn" disabled={pinBusy} onClick={() => { setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setNewPinEntry(''); setForgotPinConfirmed(false); setPinError(''); }} aria-label="Close PIN dialog">×</button>
             </div>
-            <label className="share-field-label" htmlFor="chat-pin">PIN</label>
-            <input id="chat-pin" className="pin-input" type="password" inputMode="numeric" autoComplete="one-time-code" pattern={pinDialogMode === 'setupLock' ? '[0-9]{4}' : '(?:[0-9]{4}|[0-9]{6,12})'} minLength={4} maxLength={pinDialogMode === 'setupLock' ? 4 : 12} value={pinEntry} onChange={event => setPinEntry(event.target.value.replace(/\D/g, '').slice(0, pinDialogMode === 'setupLock' ? 4 : 12))} autoFocus required/>
-            {pinDialogMode === 'setupLock' && <>
-              <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-confirm">Confirm PIN</label>
-              <input id="chat-pin-confirm" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={pinConfirm} onChange={event => setPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
-              <p className="pin-warning">If you forget this PIN, encrypted chats cannot be recovered. Your PIN is not uploaded.</p>
+            {pinDialogMode === 'forgotPinConfirm' ? <>
+              <p className="pin-reset-warning">Locked chats are encrypted with your PIN. Without it, they cannot be recovered. Resetting deletes every locked chat on this device. Your recent chats will stay.</p>
+              <label className="pin-reset-confirm"><input type="checkbox" checked={forgotPinConfirmed} onChange={event => setForgotPinConfirmed(event.target.checked)}/><span>I understand that my locked chats will be permanently deleted.</span></label>
+            </> : <>
+              <label className="share-field-label" htmlFor="chat-pin">{pinDialogMode === 'changePin' ? 'Current PIN' : pinDialogMode === 'setupLock' ? 'New PIN' : 'PIN'}</label>
+              <input id="chat-pin" className="pin-input" type="password" inputMode="numeric" autoComplete={pinDialogMode === 'setupLock' || pinDialogMode === 'changePin' ? 'current-password' : 'one-time-code'} pattern={pinDialogMode === 'setupLock' ? '[0-9]{4}' : '(?:[0-9]{4}|[0-9]{6,12})'} minLength={4} maxLength={pinDialogMode === 'setupLock' ? 4 : 12} value={pinEntry} onChange={event => setPinEntry(event.target.value.replace(/\D/g, '').slice(0, pinDialogMode === 'setupLock' ? 4 : 12))} autoFocus required/>
+              {(pinDialogMode === 'setupLock' || pinDialogMode === 'changePin') && <>
+                {pinDialogMode === 'changePin' && <>
+                  <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-new">New PIN</label>
+                  <input id="chat-pin-new" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={newPinEntry} onChange={event => setNewPinEntry(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
+                </>}
+                <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-confirm">Confirm {pinDialogMode === 'changePin' ? 'new ' : ''}PIN</label>
+                <input id="chat-pin-confirm" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={pinConfirm} onChange={event => setPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
+                <p className="pin-warning">If you forget this PIN, locked chats cannot be recovered. Your PIN is not uploaded.</p>
+              </>}
+              {pinMetadata && ['openFolder', 'unlockChat', 'changePin'].includes(pinDialogMode) && <button type="button" className="pin-forgot-btn" onClick={() => { setPinDialogMode('forgotPinConfirm'); setPinEntry(''); setNewPinEntry(''); setPinConfirm(''); setPinError(''); }}>Forgot PIN?</button>}
             </>}
             {pinError && <p className="pin-error" role="alert">{pinError}</p>}
-            <button className="share-copy-btn" type="submit" disabled={pinBusy}>{pinBusy ? 'Checking…' : pinDialogMode === 'setupLock' || pinDialogMode === 'lockChat' ? 'Lock and move chat' : pinDialogMode === 'openFolder' ? 'Open folder' : 'Unlock and move to Recent chats'}</button>
+            <button className="share-copy-btn" type="submit" disabled={pinBusy || (pinDialogMode === 'forgotPinConfirm' && !forgotPinConfirmed)}>{pinBusy ? 'Checking…' : pinDialogMode === 'setupLock' || pinDialogMode === 'lockChat' ? 'Lock and move chat' : pinDialogMode === 'openFolder' ? 'Open folder' : pinDialogMode === 'changePin' ? 'Change PIN' : pinDialogMode === 'forgotPinConfirm' ? 'Delete locked chats and reset PIN' : 'Unlock and move to Recent chats'}</button>
           </form>
         </div>
       )}
