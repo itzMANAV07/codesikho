@@ -864,7 +864,7 @@ export default function App() {
                         </button>
                         <button className="hist-del" onClick={e => deleteChat(e, chat.id)} title="Delete chat" aria-label={`Delete ${chat.title}`}><TrashIcon/></button>
                       </div>
-                      {savedAnswers.length > 0 && <div className="saved-tree">
+                      {savedAnswers.length > 0 && activeChatId === chat.id && <div className="saved-tree">
                         <button className="saved-tree-trigger" onClick={() => toggleSavedAnswers(chat.id)} aria-expanded={savedOpen}>
                           <ChevronIcon/><BookmarkIcon filled/><span>Saved answers</span><span className="saved-count">{savedAnswers.length}</span>
                         </button>
