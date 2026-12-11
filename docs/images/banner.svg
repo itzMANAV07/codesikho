@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">CodeSikho — Learn to code in the language you think in</title>
+  <desc id="desc">A student-friendly coding tutor for seven Indian languages.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#102c24"/>
+      <stop offset="1" stop-color="#174936"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9ed0a5" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#e9b85e" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="360" rx="28" fill="url(#bg)"/>
+  <circle cx="1040" cy="45" r="230" fill="url(#glow)"/>
+  <circle cx="1130" cy="320" r="150" fill="#efc36d" opacity=".08"/>
+  <g transform="translate(72 88)" fill="none" stroke="#b8e0bd" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M8 15c31-12 62-8 83 7v138c-21-15-52-19-83-7z"/>
+    <path d="M91 22c21-15 52-19 83-7v138c-31-12-62-8-83 7z"/>
+    <path d="M91 25v130" opacity=".7"/>
+    <path d="m40 76 13 13-13 13m29 0h15" stroke="#f1c66f"/>
+  </g>
+  <text x="286" y="139" fill="#f4f6ed" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="700">CodeSikho</text>
+  <text x="288" y="190" fill="#d9e7dc" font-family="Segoe UI, Arial, sans-serif" font-size="25">Learn to code in the language you think in.</text>
+  <text x="288" y="238" fill="#b9d0c0" font-family="Segoe UI, Arial, sans-serif" font-size="17">A coding tutor for students · Clear explanations · Helpful examples</text>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" text-anchor="middle">
+    <g fill="#eaf3eb">
+      <rect x="288" y="276" width="96" height="34" rx="17"/><rect x="394" y="276" width="96" height="34" rx="17"/>
+      <rect x="500" y="276" width="96" height="34" rx="17"/><rect x="606" y="276" width="96" height="34" rx="17"/>
+      <rect x="712" y="276" width="96" height="34" rx="17"/><rect x="818" y="276" width="96" height="34" rx="17"/>
+      <rect x="924" y="276" width="112" height="34" rx="17"/>
+    </g>
+    <g fill="#214b35">
+      <text x="336" y="298">English</text><text x="442" y="298">हिंदी</text><text x="548" y="298">தமிழ்</text>
+      <text x="654" y="298">తెలుగు</text><text x="760" y="298">বাংলা</text><text x="866" y="298">ಕನ್ನಡ</text><text x="980" y="298">മലയാളം</text>
+    </g>
+  </g>
+</svg>
