@@ -1,4 +1,4 @@
-export const getAIResponse = async (userMessage, language = 'en', conversationHistory = []) => {
+export const getAIResponse = async (userMessage, language = 'en', conversationHistory = [], options = {}) => {
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
@@ -7,20 +7,22 @@ export const getAIResponse = async (userMessage, language = 'en', conversationHi
         message: userMessage,
         language: language,
         history: conversationHistory,
+        fullHistory: Boolean(options.fullHistory),
+        documents: options.documents || [],
         userId: 'guest-user'
       })
     });
 
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error || 'API error');
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || `Request failed (${response.status})`);
     }
 
     const data = await response.json();
-    return data.text;
+    return options.documents?.length ? data : data.text;
 
   } catch (error) {
     console.error('AI Error:', error);
-    return `Error: ${error.message}. Please try again.`;
+    throw error;
   }
 };

@@ -60,7 +60,7 @@ Most coding resources are in English. CodeSikho removes that barrier
 
 
 
-![Groq](https://img.shields.io/badge/Groq_API-F55036?style=for-the-badge&logo=groq&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google_Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 
 
 
@@ -70,7 +70,18 @@ Most coding resources are in English. CodeSikho removes that barrier
 
 ## Run Locally
 
-git clone https://github.com/itzMANAV07/codesikho
-cd codesikho
-npm install
-npm start
+Install dependencies with `npm install`, then start the app and local chat API with `npm run dev`.
+
+Set `GOOGLE_API_KEY` in the environment before starting the development server. `GEMINI_API_KEY` is also accepted. The key stays on the server and is not sent to the browser.
+
+## Deploy to Cloudflare Pages
+
+1. Push this repository to GitHub.
+2. In Cloudflare, open **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**.
+3. Choose `itzMANAV07/codesikho` and the `main` branch.
+4. Set the build command to `npm run build` and the build output directory to `build`.
+5. In the Pages project, open **Settings** → **Variables and Secrets**. Add `GOOGLE_API_KEY` as a secret for production (and preview if you use preview deployments). Never put the key in the React code or a `REACT_APP_` variable.
+6. Deploy. Cloudflare builds the React site and deploys `functions/api/chat.js` as `/api/chat`.
+7. Open the `*.pages.dev` URL and try a chat. Later pushes to `main` deploy automatically.
+
+The Pages Function uses the Node.js compatibility flag in `wrangler.toml` to read PDF and Word files. Scanned PDFs without selectable text are not supported.

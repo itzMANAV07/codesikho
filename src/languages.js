@@ -1,11 +1,11 @@
 export const languages = [
-  { code: 'en', name: 'English', flag: '🇬🇧', nativeName: 'English' },
-  { code: 'hi', name: 'Hindi', flag: '🇮🇳', nativeName: 'हिंदी' },
-  { code: 'ta', name: 'Tamil', flag: '🇮🇳', nativeName: 'தமிழ்' },
-  { code: 'te', name: 'Telugu', flag: '🇮🇳', nativeName: 'తెలుగు' },
-  { code: 'bn', name: 'Bengali', flag: '🇮🇳', nativeName: 'বাংলা' },
-  { code: 'kn', name: 'Kannada', flag: '🇮🇳', nativeName: 'ಕನ್ನಡ' },
-  { code: 'ml', name: 'Malayalam', flag: '🇮🇳', nativeName: 'മലയാളം' },
+  { code: 'en', shortCode: 'EN', name: 'English', nativeName: 'English' },
+  { code: 'hi', shortCode: 'HI', name: 'Hindi', nativeName: 'हिंदी' },
+  { code: 'ta', shortCode: 'TA', name: 'Tamil', nativeName: 'தமிழ்' },
+  { code: 'te', shortCode: 'TE', name: 'Telugu', nativeName: 'తెలుగు' },
+  { code: 'bn', shortCode: 'BN', name: 'Bengali', nativeName: 'বাংলা' },
+  { code: 'kn', shortCode: 'KN', name: 'Kannada', nativeName: 'ಕನ್ನಡ' },
+  { code: 'ml', shortCode: 'ML', name: 'Malayalam', nativeName: 'മലയാളം' },
 ];
 
 export const getSystemPrompt = (language) => {
@@ -89,49 +89,4 @@ MALAYALAM ൽ ഉത്തരം നൽകുക। Technical terms English ൽ 
   };
 
   return prompts[language] || prompts.en;
-};
-
-export const quickQuestions = {
-  en: [
-    'What is IndexError in Python?',
-    'Explain list vs array',
-    'How to fix syntax error?',
-    'What is a function?'
-  ],
-  hi: [
-    'Python में IndexError क्या है?',
-    'List और array में क्या फर्क है?',
-    'Syntax error कैसे fix करें?',
-    'Function क्या होता है?'
-  ],
-  ta: [
-    'Python-ல IndexError என்ன?',
-    'List மற்றும் array வித்தியாசம் என்ன?',
-    'Syntax error எப்படி fix செய்வது?',
-    'Function என்றால் என்ன?'
-  ],
-  te: [
-    'Python లో IndexError అంటే ఏమిటి?',
-    'List మరియు array తేడా ఏమిటి?',
-    'Syntax error ఎలా fix చేయాలి?',
-    'Function అంటే ఏమిటి?'
-  ],
-  bn: [
-    'Python এ IndexError কি?',
-    'List এবং array এর পার্থক্য কি?',
-    'Syntax error কিভাবে fix করবো?',
-    'Function কি?'
-  ],
-  kn: [
-    'Python ನಲ್ಲಿ IndexError ಎಂದರೇನು?',
-    'List ಮತ್ತು array ವ್ಯತ್ಯಾಸ ಏನು?',
-    'Syntax error ಹೇಗೆ fix ಮಾಡುವುದು?',
-    'Function ಎಂದರೇನು?'
-  ],
-  ml: [
-    'Python ൽ IndexError എന്താണ്?',
-    'List ഉം array ഉം തമ്മിലുള്ള വ്യത്യാസം?',
-    'Syntax error എങ്ങനെ fix ചെയ്യാം?',
-    'Function എന്താണ്?'
-  ]
 };
