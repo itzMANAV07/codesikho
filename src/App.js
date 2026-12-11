@@ -132,7 +132,8 @@ const TrashIcon   = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill=
 const ChatIcon    = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>);
 const ShareIcon   = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>);
 const BookmarkIcon = ({ filled = false }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z"/></svg>);
-const SummaryIcon = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>);
+const SummaryIcon = () => (<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M8 6h12M8 12h8M8 18h6M4 6h.01M4 12h.01M4 18h.01"/><path d="m18 16 .8 1.7 1.7.8-1.7.8L18 21l-.8-1.7-1.7-.8 1.7-.8L18 16Z"/></svg>);
+const SystemIcon = () => (<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>);
 const PaperclipIcon = () => (<svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.9 1.9 0 0 1-2.6-2.6l8.5-8.5"/></svg>);
 const DocumentIcon = () => (<svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>);
 const SettingsIcon = () => (<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>);
@@ -281,7 +282,13 @@ export default function App() {
   const [sidebar, setSidebar]         = useState(() => window.innerWidth > 760);
   const isMobileRef                   = useRef(window.innerWidth <= 760);
   const [langOpen, setLangOpen]       = useState(false);
-  const [dark, setDark]               = useState(() => readStored(STORAGE_KEYS.theme, false));
+  const [themeMode, setThemeMode]     = useState(() => {
+    const saved = readStored(STORAGE_KEYS.theme, 'system');
+    // Older releases stored a boolean, so use the new system default on upgrade.
+    return ['system', 'light', 'dark'].includes(saved) ? saved : 'system';
+  });
+  const [systemDark, setSystemDark]   = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches || false);
+  const dark = themeMode === 'system' ? systemDark : themeMode === 'dark';
   const [chatBackground, setChatBackground] = useState(() => {
     const stored = readStored(STORAGE_KEYS.chatBackground, DEFAULT_CHAT_BACKGROUND);
     return sharedChat?.background || (validHexColor(stored) ? stored : DEFAULT_CHAT_BACKGROUND);
@@ -355,7 +362,15 @@ export default function App() {
   }, [shareOpen, settingsOpen, pinDialogMode]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chats)); } catch { /* Storage may be disabled or full. */ } }, [chats]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.language, JSON.stringify(lang)); } catch { /* Storage may be disabled. */ } }, [lang]);
-  useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(dark)); } catch { /* Storage may be disabled. */ } }, [dark]);
+  useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(themeMode)); } catch { /* Storage may be disabled. */ } }, [themeMode]);
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return;
+    const update = event => setSystemDark(event.matches);
+    setSystemDark(media.matches);
+    media.addEventListener?.('change', update);
+    return () => media.removeEventListener?.('change', update);
+  }, []);
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171b18' : '#f6f5f0');
   }, [dark]);
@@ -914,12 +929,9 @@ export default function App() {
             {msgs.length > 0 && (
               <div className="chat-actions">
                 <button className="chat-action share-icon-action" onClick={shareChat} aria-label="Share this chat" title="Share this chat"><ShareIcon/></button>
-                <button className="chat-action" onClick={summarizeChat} disabled={loading} aria-label="Summarize this chat" title="Summarize this chat"><SummaryIcon/><span>{loading ? 'Working…' : 'Summarize'}</span></button>
+                <button className="chat-action summary-icon-action" onClick={summarizeChat} disabled={loading} aria-label={loading ? 'Summarizing chat' : 'Summarize this chat'} title={loading ? 'Summarizing chat' : 'Summarize this chat'}>{loading ? <Spinner/> : <SummaryIcon/>}</button>
               </div>
             )}
-            <button className="theme-toggle" onClick={() => setDark(p => !p)} title={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-              {dark ? <SunIcon/> : <MoonIcon/>}
-            </button>
           </div>
         </header>
 
@@ -1070,6 +1082,16 @@ export default function App() {
               <div><h2 id="settings-title">Chat settings</h2><p>Make your study space feel like yours.</p></div>
               <button className="icon-btn" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button>
             </div>
+
+            <section className="settings-section" aria-labelledby="theme-title">
+              <h3 id="theme-title">Appearance</h3>
+              <p>Choose light, dark, or follow your device setting.</p>
+              <div className="theme-options" role="group" aria-label="Choose appearance">
+                <button type="button" className={`theme-option ${themeMode === 'system' ? 'selected' : ''}`} onClick={() => setThemeMode('system')} aria-pressed={themeMode === 'system'}><SystemIcon/><span>System</span></button>
+                <button type="button" className={`theme-option ${themeMode === 'light' ? 'selected' : ''}`} onClick={() => setThemeMode('light')} aria-pressed={themeMode === 'light'}><SunIcon/><span>Light</span></button>
+                <button type="button" className={`theme-option ${themeMode === 'dark' ? 'selected' : ''}`} onClick={() => setThemeMode('dark')} aria-pressed={themeMode === 'dark'}><MoonIcon/><span>Dark</span></button>
+              </div>
+            </section>
 
             <section className="settings-section" aria-labelledby="background-title">
               <h3 id="background-title">Chat colors</h3>
