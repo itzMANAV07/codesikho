@@ -418,7 +418,10 @@ export default function App() {
     return () => media.removeEventListener?.('change', update);
   }, []);
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171b18' : '#f6f5f0');
+    const splashColor = dark ? '#171b18' : '#f6f5f0';
+    document.documentElement.dataset.appTheme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', splashColor);
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', dark ? '/manifest-dark.json' : '/manifest-light.json');
   }, [dark]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chatBackground, JSON.stringify(chatBackground)); } catch { /* Storage may be disabled. */ } }, [chatBackground]);
   useEffect(() => { try { localStorage.removeItem('codesikho.chatImage.v1'); } catch { /* Ignore unavailable local storage. */ } }, []);
@@ -907,9 +910,6 @@ export default function App() {
           </div>
           <div className="aside-head-actions">
             {sidebar && <button className={`icon-btn ${chatSearchOpen ? 'selected' : ''}`} onClick={() => { setChatSearchOpen(open => !open); setChatSearch(''); }} title="Search chats" aria-label="Search chats" aria-expanded={chatSearchOpen}><SearchIcon/></button>}
-            <button className="icon-btn" onClick={() => setSidebar(p => !p)} title={sidebar ? 'Close sidebar' : 'Open sidebar'} aria-label={sidebar ? 'Close sidebar' : 'Open sidebar'}>
-              <MenuIcon/>
-            </button>
           </div>
         </div>
 
@@ -1013,8 +1013,8 @@ export default function App() {
 
         {/* Workspace header */}
         <header className="topbar">
-          {!sidebar && (
-            <button className="icon-btn" onClick={() => setSidebar(true)} aria-label="Open sidebar" title="Open sidebar"><MenuIcon/></button>
+          {(!sidebar || !isMobile) && (
+            <button className="icon-btn" onClick={() => setSidebar(open => !open)} aria-label={sidebar ? 'Close sidebar' : 'Open sidebar'} title={sidebar ? 'Close sidebar' : 'Open sidebar'}><MenuIcon/></button>
           )}
           <div className="tb-center">
             <div className="model-chip">
@@ -1141,7 +1141,7 @@ export default function App() {
             )}
 
             {/* Composer */}
-            <div className="composer">
+            <div className="composer chat-composer">
               <AttachmentTray items={attachments} onRemove={removeAttachment}/>
               <div className="composer-box">
                   <label className={`attach-button ${loading ? 'disabled' : ''}`} title="Attach up to 3 PDF, Word, text, Markdown, or CSV files">

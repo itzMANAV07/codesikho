@@ -1,0 +1,19 @@
+{
+  "short_name": "CodeSikho",
+  "name": "CodeSikho — Learn to code in your language",
+  "id": "/",
+  "description": "A friendly coding tutor for students, in your language.",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "logo192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "logo512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display_override": ["standalone", "minimal-ui"],
+  "display": "standalone",
+  "theme_color": "#f6f5f0",
+  "background_color": "#f6f5f0"
+}
+
