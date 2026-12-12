@@ -40,7 +40,9 @@ function highlight(code, lang) {
 /* ─── CodeBlock ──────────────────────────────────────────── */
 function CodeBlock({ code, lang }) {
   const [copied, setCopied] = useState(false);
-  const copy = () => { navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); };
+  const copy = async () => {
+    try { await copyToClipboard(code); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); }
+  };
   const languageNames = { py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript' };
   const display = languageNames[String(lang).toLowerCase()] || (lang ? lang[0].toUpperCase() + lang.slice(1) : 'Code');
   return (
@@ -88,6 +90,11 @@ function TypingProse({ text, onComplete }) {
   useEffect(() => {
     const parts = text.match(/\S+\s*/g) || [text];
     indexRef.current = 0;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setVisibleText(text);
+      onCompleteRef.current();
+      return undefined;
+    }
     const timer = window.setInterval(() => {
       indexRef.current += 1;
       const nextIndex = indexRef.current;
@@ -122,6 +129,7 @@ function AttachmentTray({ items, onRemove }) {
 /* ─── Icons ──────────────────────────────────────────────── */
 const CopyIcon    = () => (<svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>);
 const CheckIcon   = () => (<svg aria-hidden="true" focusable="false" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>);
+const InstallIcon = () => (<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 16v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>);
 const SendIcon    = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>);
 const PlusIcon    = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>);
 const MenuIcon    = () => (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>);
@@ -260,6 +268,21 @@ const readStored = (key, fallback) => {
     return fallback;
   }
 };
+const copyToClipboard = async text => {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return; } catch { /* Use the local fallback when clipboard permission is denied. */ }
+  }
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('Clipboard is unavailable');
+};
 const readChats = () => {
   const chats = readStored(STORAGE_KEYS.chats, []);
   if (!Array.isArray(chats)) return [];
@@ -295,6 +318,10 @@ export default function App() {
   });
   const [locked, setLocked]           = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installStatus, setInstallStatus] = useState('');
+  const [appInstalled, setAppInstalled] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
+  const [copiedResponseId, setCopiedResponseId] = useState(null);
   const [pinMetadata, setPinMetadata] = useState(() => readStored(STORAGE_KEYS.pin, null));
   const [pinDialogMode, setPinDialogMode] = useState('');
   const [pinEntry, setPinEntry]       = useState('');
@@ -326,6 +353,17 @@ export default function App() {
   const taRef  = useRef(null);
   const fileInputRef = useRef(null);
   const messageRefs = useRef({});
+
+  useEffect(() => {
+    const onInstallPrompt = event => { event.preventDefault(); setInstallPrompt(event); };
+    const onInstalled = () => { setAppInstalled(true); setInstallPrompt(null); setInstallStatus('CodeSikho is installed on this device.'); };
+    window.addEventListener('beforeinstallprompt', onInstallPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
 
   useEffect(() => { endRef.current?.scrollIntoView({behavior:'smooth'}); }, [msgs, loading]);
   useEffect(() => {
@@ -703,13 +741,38 @@ export default function App() {
 
   const copyShareLink = async () => {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await copyToClipboard(shareUrl);
       setShareCopied(true);
     } catch {
       const field = document.getElementById('share-link');
       field?.focus();
       field?.select();
     }
+  };
+
+  const copyResponse = async message => {
+    try {
+      await copyToClipboard(message.text);
+      setCopiedResponseId(message.id);
+      window.setTimeout(() => setCopiedResponseId(current => current === message.id ? null : current), 2000);
+    } catch { setError('Could not copy the response. Please select and copy it manually.'); }
+  };
+
+  const installApp = async () => {
+    if (appInstalled) return;
+    if (!installPrompt) {
+      const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      setInstallStatus(appleMobile
+        ? 'In Safari, tap Share, then Add to Home Screen.'
+        : 'Use your browser menu and choose Install CodeSikho or Add to Home Screen.');
+      return;
+    }
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallStatus(choice.outcome === 'accepted' ? 'CodeSikho is installing.' : 'You can install CodeSikho later from your browser menu.');
+      setInstallPrompt(null);
+    } catch { setInstallStatus('Use your browser menu and choose Install CodeSikho or Add to Home Screen.'); }
   };
 
   const summarizeChat = async () => {
@@ -1004,6 +1067,9 @@ export default function App() {
                       <div className="bubble-meta">
                         <span className="bubble-who">{m.isSummary ? 'Chat summary' : 'CodeSikho'}</span>
                         <span className="bubble-time">{m.time}</span>
+                        <button type="button" className="response-copy" onClick={() => copyResponse(m)} aria-label={copiedResponseId === m.id ? 'Response copied' : 'Copy response'} title={copiedResponseId === m.id ? 'Copied' : 'Copy response'}>
+                          {copiedResponseId === m.id ? <><CheckIcon/><span>Copied</span></> : <><CopyIcon/><span>Copy</span></>}
+                        </button>
                       </div>
                     )}
                     <div className={`bubble ${m.role}`}>
@@ -1121,6 +1187,24 @@ export default function App() {
               <button type="button" className="pin-change-btn" onClick={() => beginPinEntry('changePin')}>Change PIN</button>
             </section>}
             {!msgs.length && <p className="settings-footnote">Open a chat before locking it.</p>}
+
+            <section className="settings-section" aria-labelledby="install-title">
+              <h3 id="install-title">Use CodeSikho like an app</h3>
+              <p>Install it on this device for quick access from your home screen or desktop.</p>
+              <button type="button" className="settings-link-button" onClick={installApp} disabled={appInstalled}>
+                <InstallIcon/><span>{appInstalled ? 'Already installed' : 'Install CodeSikho'}</span>
+              </button>
+              {installStatus && <p className="settings-status" role="status">{installStatus}</p>}
+            </section>
+
+            <section className="settings-section" aria-labelledby="report-title">
+              <h3 id="report-title">Report a problem</h3>
+              <p>Share the issue without including your chats or personal data.</p>
+              <div className="settings-report-actions">
+                <a className="settings-link-button" href="https://github.com/itzMANAV07/codesikho/issues/new?title=Problem%20report" target="_blank" rel="noopener noreferrer"><span>Report on GitHub</span></a>
+                <a className="settings-link-button" href="mailto:myself.manav24@gmail.com?subject=CodeSikho%20problem%20report&body=Describe%20the%20problem%20and%20the%20steps%20to%20reproduce%20it.%20Please%20remove%20any%20private%20information%20before%20sending."><span>Email Manav</span></a>
+              </div>
+            </section>
           </section>
         </div>
       )}

@@ -1,6 +1,6 @@
 export const getAIResponse = async (userMessage, language = 'en', conversationHistory = [], options = {}) => {
   try {
-    const chatApiUrl = process.env.REACT_APP_CHAT_API_URL || '/api/chat';
+    const chatApiUrl = import.meta.env.VITE_CHAT_API_URL || '/api/chat';
     const response = await fetch(chatApiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -8,9 +8,7 @@ export const getAIResponse = async (userMessage, language = 'en', conversationHi
         message: userMessage,
         language: language,
         history: conversationHistory,
-        fullHistory: Boolean(options.fullHistory),
         documents: options.documents || [],
-        userId: 'guest-user'
       })
     });
 

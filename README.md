@@ -78,7 +78,7 @@ Ask about a programming concept, share an error, or attach study material. CodeS
 
 | Part | Technology |
 |---|---|
-| Frontend | React, JavaScript, CSS |
+| Frontend | React, Vite, JavaScript, CSS |
 | AI responses | Google Gemini API |
 | Hosting and API | Cloudflare Workers and Workers Assets |
 | Document extraction | `pdf-parse`, `mammoth`, and `word-extractor` |
@@ -87,7 +87,7 @@ Ask about a programming concept, share an error, or attach study material. CodeS
 
 ### Requirements
 
-- [Node.js](https://nodejs.org/) and npm
+- [Node.js 22.12 or newer](https://nodejs.org/) and npm
 - A [Google Gemini API key](https://aistudio.google.com/)
 
 ### Install
@@ -116,6 +116,30 @@ npm run dev
 
 Then open [http://localhost:3000](http://localhost:3000). The local chat API listens on port `3001`. `GEMINI_API_KEY` is also accepted instead of `GOOGLE_API_KEY`.
 
+### Run with Docker
+
+Install Docker Desktop, then set your key in the terminal without adding it to the project files.
+
+**Windows PowerShell**
+
+```powershell
+$env:GOOGLE_API_KEY="your-gemini-api-key"
+docker compose up --build
+```
+
+**macOS or Linux**
+
+```bash
+export GOOGLE_API_KEY="your-gemini-api-key"
+docker compose up --build
+```
+
+Open [http://localhost:8787](http://localhost:8787). Stop the container with `Ctrl+C`. Docker reads the key from your environment; `.env` files are excluded from the image and Git.
+
+### Install CodeSikho on a device
+
+Open CodeSikho over HTTPS, then choose **Settings → Install CodeSikho**. If the browser does not show an install prompt, use its menu and select **Install CodeSikho** or **Add to Home Screen**. On iPhone or iPad, open the page in Safari, tap **Share**, then **Add to Home Screen**. The installed app caches only its static app shell; chat requests and API responses are never cached offline.
+
 ## Deploy to Cloudflare Workers
 
 1. Connect this GitHub repository to a Cloudflare Worker.
@@ -137,9 +161,18 @@ The included [`wrangler.toml`](wrangler.toml) serves the React build from the Wo
 ## Privacy
 
 - Chat history, selected language, appearance preferences, and PIN metadata are stored in the browser’s local storage. There is no account-based chat synchronization.
+- Install mode stores the app shell and static files for offline startup; it does not cache chat API calls or answers.
+- When you ask a question, your prompt and any relevant excerpts from attached files are sent to Google Gemini through the backend. Chat history is not sent automatically beyond the context needed for your current request.
 - Shared chat links are viewable by anyone who has the link. Do not share conversations containing private information.
+- Problem reports open GitHub or your email app with a blank report template; CodeSikho does not attach chat history to either report.
 - Locked chats are encrypted on the current device. A forgotten PIN cannot recover them.
 - Your Gemini API key belongs in the Cloudflare Worker’s encrypted secrets or your local server environment. Never commit it or expose it in a `REACT_APP_` variable.
+
+## Security notes
+
+- The API key stays on the server. The Worker checks same-origin requests, caps request size and conversation input, validates response language/history, and applies a best-effort per-isolate request limit.
+- Production responses include a content security policy and browser security headers. The app does not use a third-party font service.
+- No application can promise protection from every attack. For a public Worker, configure Cloudflare zone-level rate limiting and monitor Gemini usage as additional abuse protection.
 
 ## Contributing
 

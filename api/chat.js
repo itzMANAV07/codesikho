@@ -57,25 +57,30 @@ const langNames = {
 };
 
 module.exports = async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const { message, language = 'en', history = [], documents = [] } = req.body || {};
+  if (typeof message !== 'string' || !message.trim()) return res.status(400).json({ error: 'Message required' });
+  if (message.length > 500) return res.status(413).json({ error: 'Keep your question under 500 characters.' });
+  if (!Object.prototype.hasOwnProperty.call(systemPrompts, language)) return res.status(400).json({ error: 'Choose a supported response language.' });
+  if (!Array.isArray(history) || history.length > 100) return res.status(400).json({ error: 'Chat history is invalid or too long.' });
+  const safeHistory = history.slice(-40);
+  let historyChars = 0;
+  for (const item of safeHistory) {
+    if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string' || item.content.length > 12000) {
+      return res.status(400).json({ error: 'Chat history is invalid.' });
+    }
+    historyChars += item.content.length;
+    if (historyChars > 40000) return res.status(413).json({ error: 'This conversation is too long. Start a new chat to continue.' });
+  }
 
   const localAPIKey = typeof process !== 'undefined' ? (process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY) : '';
   const API_KEY = req.env?.GOOGLE_API_KEY || req.env?.GEMINI_API_KEY || localAPIKey;
   if (!API_KEY) {
     console.error('GOOGLE_API_KEY is not set in environment variables');
-    return res.status(500).json({
-      error: 'Server misconfiguration: GOOGLE_API_KEY is missing.',
-      success: false
-    });
+    return res.status(500).json({ error: 'Server misconfiguration: GOOGLE_API_KEY is missing.', success: false });
   }
-
-  const { message, language = 'en', history = [], fullHistory = false, documents = [] } = req.body;
-  if (!message) return res.status(400).json({ error: 'Message required' });
 
   try {
     const documentData = await prepareDocumentContext(documents, message);
@@ -86,7 +91,7 @@ module.exports = async (req, res) => {
     if (documentData.context) userParts.push({ text: documentData.context });
 
     const contents = [
-      ...(fullHistory ? history : history.slice(-10)).map(({ role, content }) => ({
+      ...safeHistory.map(({ role, content }) => ({
         role: role === 'assistant' ? 'model' : 'user',
         parts: [{ text: content }],
       })),
@@ -104,6 +109,7 @@ module.exports = async (req, res) => {
         contents,
         generationConfig: { maxOutputTokens: 512, temperature: 0.5 },
       }),
+      signal: AbortSignal.timeout(30_000),
     });
 
     const result = await geminiRes.json();

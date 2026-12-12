@@ -1,5 +1,6 @@
 const http = require('node:http');
 const { spawn } = require('node:child_process');
+const path = require('node:path');
 const chat = require('./api/chat');
 
 const apiPort = Number(process.env.API_PORT || 3001);
@@ -9,6 +10,18 @@ const apiServer = http.createServer(async (incoming, outgoing) => {
   if (incoming.url?.split('?')[0] !== '/api/chat') {
     outgoing.writeHead(404, { 'Content-Type': 'application/json' });
     outgoing.end(JSON.stringify({ error: 'Not found' }));
+    return;
+  }
+
+  if (!['POST', 'OPTIONS'].includes(incoming.method)) {
+    outgoing.writeHead(405, { 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' });
+    outgoing.end(JSON.stringify({ error: 'Method not allowed' }));
+    return;
+  }
+  if (incoming.method === 'OPTIONS') { outgoing.writeHead(204); outgoing.end(); return; }
+  if (!incoming.headers['content-type']?.toLowerCase().includes('application/json')) {
+    outgoing.writeHead(415, { 'Content-Type': 'application/json' });
+    outgoing.end(JSON.stringify({ error: 'Send this request as JSON' }));
     return;
   }
 
@@ -51,9 +64,10 @@ const apiServer = http.createServer(async (incoming, outgoing) => {
   }
 });
 
-const app = spawn(process.execPath, [require.resolve('react-scripts/scripts/start')], {
+const viteCli = path.join(path.dirname(require.resolve('vite/package.json')), 'bin', 'vite.js');
+const app = spawn(process.execPath, [viteCli, '--host', '127.0.0.1', '--port', '3000', '--strictPort'], {
   stdio: 'inherit',
-  env: { ...process.env, BROWSER: 'none' },
+  env: { ...process.env },
 });
 
 let shuttingDown = false;
@@ -66,7 +80,7 @@ const shutdown = (code = 0) => {
 };
 
 app.on('error', (error) => {
-  console.error('Could not start the React development server:', error.message);
+  console.error('Could not start the Vite development server:', error.message);
   shutdown(1);
 });
 app.on('exit', (code) => shutdown(code || 0));
