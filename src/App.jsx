@@ -176,6 +176,7 @@ const getTitle = (messages) => {
 // Max chars allowed in textarea
 const MAX_INPUT = 500;
 const STORAGE_KEYS = { chats: 'codesikho.chats.v1', language: 'codesikho.language.v1', theme: 'codesikho.theme.v1', chatBackground: 'codesikho.chatBackground.v1', pin: 'codesikho.lockPin.v1' };
+const PIN_LENGTH = 4;
 const chatBackgrounds = [
   { name: 'Warm paper', background: '#f6f5f0', text: '#202820', muted: '#778076', accent: '#356b4b', accentSoft: '#e7eee7', user: '#e8ede6', border: '#deded4' },
   { name: 'Sky', background: '#eff6fb', text: '#202d38', muted: '#647787', accent: '#356f96', accentSoft: '#e0edf6', user: '#dcebf5', border: '#d2e1ea' },
@@ -290,6 +291,59 @@ const readChats = () => {
   // Older read-only locks were not protected with a PIN; keep their contents and make them editable.
   return chats.map(chat => chat.locked && !chat.encrypted ? { ...chat, locked: false } : chat);
 };
+
+function PinCodeInput({ id, label, value, onChange, autoFocus = false, autoComplete = 'off', disabled = false, required = false }) {
+  const inputs = useRef([]);
+  const focusInput = index => window.requestAnimationFrame(() => inputs.current[index]?.focus());
+  const changeAt = (index, raw) => {
+    const digits = raw.replace(/\D/g, '').slice(0, PIN_LENGTH - index);
+    if (!digits) {
+      if (value[index]) onChange(value.slice(0, index) + value.slice(index + 1));
+      return;
+    }
+    onChange((value.slice(0, index) + digits + value.slice(index + digits.length)).slice(0, PIN_LENGTH));
+    focusInput(Math.min(index + digits.length, PIN_LENGTH - 1));
+  };
+
+  return <div className="pin-inputs" role="group" aria-label={label}>
+    {Array.from({ length: PIN_LENGTH }, (_, index) => (
+      <input
+        key={`${id}-${index}`}
+        ref={element => { inputs.current[index] = element; }}
+        id={`${id}-${index}`}
+        className="pin-digit"
+        type="password"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete={index === 0 ? autoComplete : 'off'}
+        aria-label={`${label}, digit ${index + 1} of ${PIN_LENGTH}`}
+        placeholder="_"
+        value={value[index] || ''}
+        maxLength={PIN_LENGTH}
+        autoFocus={autoFocus && index === 0}
+        disabled={disabled}
+        required={required && index === 0}
+        onChange={event => changeAt(index, event.target.value)}
+        onPaste={event => {
+          const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, PIN_LENGTH - index);
+          if (!pasted) return;
+          event.preventDefault();
+          changeAt(index, pasted);
+        }}
+        onKeyDown={event => {
+          if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); focusInput(index - 1); }
+          if (event.key === 'ArrowRight' && index < PIN_LENGTH - 1) { event.preventDefault(); focusInput(index + 1); }
+          if (event.key === 'Backspace' && !value[index] && index > 0) {
+            event.preventDefault();
+            const previous = Math.min(index - 1, value.length - 1);
+            if (previous >= 0) onChange(value.slice(0, previous) + value.slice(previous + 1));
+            focusInput(Math.max(previous, 0));
+          }
+        }}
+      />
+    ))}
+  </div>;
+}
 
 /* ═══════════════════════════════════════════════════════════
    APP
@@ -649,7 +703,7 @@ export default function App() {
       }
 
       // Keep accepting older 6–12 digit PINs so existing locked chats remain accessible.
-      if (!/^(?:\d{4}|\d{6,12})$/.test(pinEntry)) throw new Error('Enter your 4-digit PIN.');
+      if (!/^\d{4}$/.test(pinEntry)) throw new Error('Enter your 4-digit PIN.');
       key = await verifyChatPin(pinEntry, pinMetadata);
       if (!key) throw new Error('That PIN is incorrect.');
 
@@ -1264,15 +1318,15 @@ export default function App() {
               <p className="pin-reset-warning">Locked chats are encrypted with your PIN. Without it, they cannot be recovered. Resetting deletes every locked chat on this device. Your recent chats will stay.</p>
               <label className="pin-reset-confirm"><input type="checkbox" checked={forgotPinConfirmed} onChange={event => setForgotPinConfirmed(event.target.checked)}/><span>I understand that my locked chats will be permanently deleted.</span></label>
             </> : <>
-              <label className="share-field-label" htmlFor="chat-pin">{pinDialogMode === 'changePin' ? 'Current PIN' : pinDialogMode === 'setupLock' ? 'New PIN' : 'PIN'}</label>
-              <input id="chat-pin" className="pin-input" type="password" inputMode="numeric" autoComplete={pinDialogMode === 'setupLock' || pinDialogMode === 'changePin' ? 'current-password' : 'one-time-code'} pattern={pinDialogMode === 'setupLock' ? '[0-9]{4}' : '(?:[0-9]{4}|[0-9]{6,12})'} minLength={4} maxLength={pinDialogMode === 'setupLock' ? 4 : 12} value={pinEntry} onChange={event => setPinEntry(event.target.value.replace(/\D/g, '').slice(0, pinDialogMode === 'setupLock' ? 4 : 12))} autoFocus required/>
+              <label className="share-field-label" htmlFor="chat-pin-0">{pinDialogMode === 'changePin' ? 'Current PIN' : pinDialogMode === 'setupLock' ? 'New PIN' : 'PIN'}</label>
+              <PinCodeInput id="chat-pin" label={pinDialogMode === 'changePin' ? 'Current PIN' : pinDialogMode === 'setupLock' ? 'New PIN' : 'PIN'} value={pinEntry} onChange={setPinEntry} autoFocus autoComplete={pinDialogMode === 'setupLock' ? 'new-password' : pinDialogMode === 'changePin' ? 'current-password' : 'one-time-code'} required/>
               {(pinDialogMode === 'setupLock' || pinDialogMode === 'changePin') && <>
                 {pinDialogMode === 'changePin' && <>
-                  <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-new">New PIN</label>
-                  <input id="chat-pin-new" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={newPinEntry} onChange={event => setNewPinEntry(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
+                  <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-new-0">New PIN</label>
+                  <PinCodeInput id="chat-pin-new" label="New PIN" value={newPinEntry} onChange={setNewPinEntry} autoComplete="new-password" required/>
                 </>}
-                <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-confirm">Confirm {pinDialogMode === 'changePin' ? 'new ' : ''}PIN</label>
-                <input id="chat-pin-confirm" className="pin-input" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4}" minLength={4} maxLength={4} value={pinConfirm} onChange={event => setPinConfirm(event.target.value.replace(/\D/g, '').slice(0, 4))} required/>
+                <label className="share-field-label pin-confirm-label" htmlFor="chat-pin-confirm-0">Confirm {pinDialogMode === 'changePin' ? 'new ' : ''}PIN</label>
+                <PinCodeInput id="chat-pin-confirm" label={`Confirm ${pinDialogMode === 'changePin' ? 'new ' : ''}PIN`} value={pinConfirm} onChange={setPinConfirm} autoComplete="new-password" required/>
                 <p className="pin-warning">If you forget this PIN, locked chats cannot be recovered. Your PIN is not uploaded.</p>
               </>}
               {pinMetadata && ['openFolder', 'unlockChat', 'changePin'].includes(pinDialogMode) && <button type="button" className="pin-forgot-btn" onClick={() => { setPinDialogMode('forgotPinConfirm'); setPinEntry(''); setNewPinEntry(''); setPinConfirm(''); setPinError(''); }}>Forgot PIN?</button>}
