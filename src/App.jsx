@@ -137,6 +137,7 @@ const SearchIcon  = () => (<svg width="17" height="17" viewBox="0 0 24 24" fill=
 const LanguageIcon = () => (<svg aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h11M9.5 4v2m5.5 0c-.5 4-3 7-7 9M6 9c1.3 2 3.1 3.7 5.5 4.8M14 20l3.2-8 3.2 8m-5.2-2.5h4"/></svg>);
 const ChevronIcon = () => (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>);
 const TrashIcon   = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>);
+const MoreIcon    = () => (<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>);
 const ChatIcon    = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>);
 const ShareIcon   = () => (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></svg>);
 const BookmarkIcon = ({ filled = false }) => (<svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z"/></svg>);
@@ -340,12 +341,14 @@ export default function App() {
 
   const [chats, setChats]             = useState(readChats);
   const [activeChatId, setActiveChatId] = useState(null);
+  const [activeChatTitle, setActiveChatTitle] = useState('');
   const [animateMessageId, setAnimateMessageId] = useState(null);
   const [shareUrl, setShareUrl]       = useState('');
   const [shareOpen, setShareOpen]     = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearch, setChatSearch] = useState('');
+  const [openChatMenuId, setOpenChatMenuId] = useState(null);
   const [expandedSavedChats, setExpandedSavedChats] = useState(() => new Set());
   const [pendingJumpId, setPendingJumpId] = useState(null);
 
@@ -399,6 +402,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [shareOpen, settingsOpen, pinDialogMode]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chats)); } catch { /* Storage may be disabled or full. */ } }, [chats]);
+  useEffect(() => {
+    const closeChatMenu = event => { if (!event.target.closest?.('.chat-menu-wrap')) setOpenChatMenuId(null); };
+    document.addEventListener('pointerdown', closeChatMenu);
+    return () => document.removeEventListener('pointerdown', closeChatMenu);
+  }, []);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.language, JSON.stringify(lang)); } catch { /* Storage may be disabled. */ } }, [lang]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.theme, JSON.stringify(themeMode)); } catch { /* Storage may be disabled. */ } }, [themeMode]);
   useEffect(() => {
@@ -479,7 +487,7 @@ export default function App() {
   const newChat = async () => {
     setAnimateMessageId(null);
     if (msgs.length > 0) await saveCurrentChat();
-    setMsgs([]); setHistory([]); setActiveChatId(null); setLocked(false); setActiveLockedId(null);
+    setMsgs([]); setHistory([]); setActiveChatId(null); setActiveChatTitle(''); setLocked(false); setActiveLockedId(null);
     setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
     setInput(''); setAttachments([]); setError('');
     if (taRef.current) taRef.current.style.height = 'auto';
@@ -487,7 +495,8 @@ export default function App() {
 
   const saveCurrentChat = async (currentMsgs = msgs, currentHistory = history, currentLocked = locked) => {
     if (currentMsgs.length === 0) return true;
-    const title = getTitle(currentMsgs);
+    const existingTitle = chats.find(chat => chat.id === activeChatId)?.title;
+    const title = activeChatTitle || existingTitle || getTitle(currentMsgs);
     if (currentLocked && activeLockedId) {
       if (!pinKey) { setError('Open Locked chats with your PIN before changing this conversation.'); return false; }
       const payload = { id: activeLockedId, title, messages: currentMsgs, history: currentHistory, lang };
@@ -511,6 +520,7 @@ export default function App() {
       : [entry, ...chats];
     setChats(nextChats);
     setActiveChatId(id);
+    setActiveChatTitle(title);
     return true;
   };
 
@@ -518,7 +528,7 @@ export default function App() {
     setAnimateMessageId(null);
     if (msgs.length > 0) await saveCurrentChat();
     setMsgs(chat.messages || []); setHistory(chat.history || []);
-    setLang(chat.lang || 'en'); setActiveChatId(chat.id); setLocked(false); setActiveLockedId(null);
+    setLang(chat.lang || 'en'); setActiveChatId(chat.id); setActiveChatTitle(chat.title || ''); setLocked(false); setActiveLockedId(null); setOpenChatMenuId(null);
     setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
     setAttachments([]); setSidebar(!isMobile);
   };
@@ -527,7 +537,7 @@ export default function App() {
     e.stopPropagation();
     if (chats.find(chat => chat.id === id)?.locked) return;
     setChats(prev => prev.filter(c => c.id !== id));
-    if (activeChatId === id) { setMsgs([]); setHistory([]); setActiveChatId(null); setAnimateMessageId(null); setLocked(false); setActiveLockedId(null); }
+    if (activeChatId === id) { setMsgs([]); setHistory([]); setActiveChatId(null); setActiveChatTitle(''); setAnimateMessageId(null); setLocked(false); setActiveLockedId(null); }
   };
 
   const beginPinEntry = mode => {
@@ -539,13 +549,13 @@ export default function App() {
   const lockActiveChat = async key => {
     if (!msgs.length) throw new Error('There is no chat to lock.');
     const id = activeChatId || Date.now();
-    const payload = { id, title: getTitle(msgs), messages: msgs, history, lang };
+    const payload = { id, title: activeChatTitle || getTitle(msgs), messages: msgs, history, lang };
     const encrypted = await encryptChat(payload, key);
     const nextChats = [encrypted, ...chats.filter(chat => chat.id !== id)];
     try { localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats)); }
     catch { throw new Error('There is not enough device storage to lock this chat. Remove older chats or images and try again.'); }
     setChats(nextChats);
-    setMsgs([]); setHistory([]); setActiveChatId(null); setActiveLockedId(null); setLocked(false);
+    setMsgs([]); setHistory([]); setActiveChatId(null); setActiveChatTitle(''); setActiveLockedId(null); setLocked(false);
     setAttachments([]);
     setAnimateMessageId(null); setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
     setPinDialogMode(''); setPinEntry(''); setPinConfirm(''); setSettingsOpen(false);
@@ -717,10 +727,11 @@ export default function App() {
     });
   };
 
-  const shareChat = async () => {
-    if (!msgs.length) return;
-    const sharedMessages = msgs.map(({ documentContext, ...message }) => message);
-    const token = encodeSharePayload({ messages: sharedMessages, lang, background: chatBackground });
+  const shareChat = async (chat = null) => {
+    const messages = chat?.id === activeChatId ? msgs : (chat?.messages || msgs);
+    if (!messages.length) return;
+    const sharedMessages = messages.map(({ documentContext, ...message }) => message);
+    const token = encodeSharePayload({ messages: sharedMessages, lang: chat?.id === activeChatId ? lang : (chat?.lang || lang), background: chatBackground });
     const url = `${window.location.origin}${window.location.pathname}${window.location.search}#chat=${token}`;
     if (url.length > 60000) {
       setError('This chat is too long to share as a link.');
@@ -737,6 +748,22 @@ export default function App() {
       }
     }
     setShareOpen(true);
+  };
+
+  const pinChat = async chat => {
+    setOpenChatMenuId(null);
+    await loadChat(chat);
+    beginPinEntry(pinMetadata ? 'lockChat' : 'setupLock');
+  };
+
+  const renameChat = chat => {
+    setOpenChatMenuId(null);
+    const title = window.prompt('Rename chat', chat.title || 'New chat');
+    if (title === null) return;
+    const nextTitle = title.trim().slice(0, 80);
+    if (!nextTitle) return;
+    setChats(previous => previous.map(item => item.id === chat.id ? { ...item, title: nextTitle } : item));
+    if (activeChatId === chat.id) setActiveChatTitle(nextTitle);
   };
 
   const copyShareLink = async () => {
@@ -925,7 +952,15 @@ export default function App() {
                         <button className={`hist-item ${activeChatId === chat.id ? 'active' : ''}`} onClick={() => loadChat(chat)}>
                           <ChatIcon/><span className="hist-title">{chat.title}</span>
                         </button>
-                        <button className="hist-del" onClick={e => deleteChat(e, chat.id)} title="Delete chat" aria-label={`Delete ${chat.title}`}><TrashIcon/></button>
+                        <div className="chat-menu-wrap">
+                          <button type="button" className="hist-menu-trigger" onClick={event => { event.stopPropagation(); setOpenChatMenuId(id => id === chat.id ? null : chat.id); }} title="Chat options" aria-label={`Options for ${chat.title}`} aria-expanded={openChatMenuId === chat.id}><MoreIcon/></button>
+                          {openChatMenuId === chat.id && <div className="chat-options-menu" role="menu" aria-label={`${chat.title} options`}>
+                            <button type="button" role="menuitem" onClick={() => { setOpenChatMenuId(null); void shareChat(chat); }}><ShareIcon/>Share</button>
+                            <button type="button" role="menuitem" onClick={() => renameChat(chat)}><span className="chat-menu-rename-icon">Aa</span>Rename chat</button>
+                            <button type="button" role="menuitem" onClick={() => void pinChat(chat)}><LockIcon/>Pin chat</button>
+                            <button type="button" role="menuitem" className="danger" onClick={event => { setOpenChatMenuId(null); deleteChat(event, chat.id); }}><TrashIcon/>Delete</button>
+                          </div>}
+                        </div>
                       </div>
                       {savedAnswers.length > 0 && activeChatId === chat.id && <div className="saved-tree">
                         <button className="saved-tree-trigger" onClick={() => toggleSavedAnswers(chat.id)} aria-expanded={savedOpen}>
