@@ -1202,7 +1202,7 @@ export default function App() {
               <p>Share the issue without including your chats or personal data.</p>
               <div className="settings-report-actions">
                 <a className="settings-link-button" href="https://github.com/itzMANAV07/codesikho/issues/new?title=Problem%20report" target="_blank" rel="noopener noreferrer"><span>Report on GitHub</span></a>
-                <a className="settings-link-button" href="mailto:myself.manav24@gmail.com?subject=CodeSikho%20problem%20report&body=Describe%20the%20problem%20and%20the%20steps%20to%20reproduce%20it.%20Please%20remove%20any%20private%20information%20before%20sending."><span>Email Manav</span></a>
+                <a className="settings-link-button" href="mailto:myself.manav24@gmail.com?subject=CodeSikho%20problem%20report&body=Describe%20the%20problem%20and%20the%20steps%20to%20reproduce%20it.%20Please%20remove%20any%20private%20information%20before%20sending."><span>Email</span></a>
               </div>
             </section>
           </section>
