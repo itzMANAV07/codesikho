@@ -7,13 +7,13 @@ import remarkGfm from 'remark-gfm';
 /* eslint-disable no-unused-vars */
 
 const welcomeCopyByLanguage = {
-  en: { eyebrow: 'A coding tutor in your language', title: 'Learn to code in your language', description: 'Ask about an error, a programming concept, or the code you’re working on. Replies are in English.', placeholder: 'Ask a coding question in English' },
-  hi: { eyebrow: 'आपकी भाषा में कोडिंग ट्यूटर', title: 'अपनी भाषा में कोडिंग सीखें', description: 'किसी error, programming concept या अपने code के बारे में पूछें। जवाब हिंदी में मिलेंगे।', placeholder: 'हिंदी में कोडिंग से जुड़ा सवाल पूछें' },
-  ta: { eyebrow: 'உங்கள் மொழியில் நிரலாக்க வழிகாட்டி', title: 'உங்கள் மொழியில் நிரலாக்கத்தைக் கற்றுக்கொள்ளுங்கள்', description: 'பிழை, நிரலாக்கக் கருத்து அல்லது உங்கள் code பற்றி கேளுங்கள். பதில்கள் தமிழில் கிடைக்கும்.', placeholder: 'தமிழில் coding கேள்வியைக் கேளுங்கள்' },
-  te: { eyebrow: 'మీ భాషలో కోడింగ్ బోధకుడు', title: 'మీ భాషలో కోడింగ్ నేర్చుకోండి', description: 'ఎర్రర్, ప్రోగ్రామింగ్ భావన లేదా మీ కోడ్ గురించి అడగండి. సమాధానాలు తెలుగులో వస్తాయి.', placeholder: 'తెలుగులో కోడింగ్ ప్రశ్న అడగండి' },
-  bn: { eyebrow: 'আপনার ভাষায় কোডিং শিক্ষক', title: 'নিজের ভাষায় কোডিং শিখুন', description: 'কোনো error, programming concept বা আপনার code সম্পর্কে জিজ্ঞাসা করুন। উত্তর বাংলায় পাবেন।', placeholder: 'বাংলায় কোডিং প্রশ্ন করুন' },
-  kn: { eyebrow: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿನ ಕೋಡಿಂಗ್ ಶಿಕ್ಷಕ', title: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಕೋಡಿಂಗ್ ಕಲಿಯಿರಿ', description: 'ದೋಷ, ಪ್ರೋಗ್ರಾಮಿಂಗ್ ಪರಿಕಲ್ಪನೆ ಅಥವಾ ನಿಮ್ಮ ಕೋಡ್ ಬಗ್ಗೆ ಕೇಳಿ. ಉತ್ತರಗಳು ಕನ್ನಡದಲ್ಲಿ ಬರುತ್ತವೆ.', placeholder: 'ಕನ್ನಡದಲ್ಲಿ ಕೋಡಿಂಗ್ ಪ್ರಶ್ನೆ ಕೇಳಿ' },
-  ml: { eyebrow: 'നിങ്ങളുടെ ഭാഷയിലെ കോഡിംഗ് അധ്യാപകൻ', title: 'നിങ്ങളുടെ ഭാഷയിൽ കോഡിംഗ് പഠിക്കൂ', description: 'ഒരു പിശക്, പ്രോഗ്രാമിംഗ് ആശയം, അല്ലെങ്കിൽ നിങ്ങളുടെ കോഡിനെക്കുറിച്ച് ചോദിക്കൂ. മറുപടികൾ മലയാളത്തിൽ ലഭിക്കും.', placeholder: 'മലയാളത്തിൽ കോഡിംഗ് ചോദ്യം ചോദിക്കൂ' },
+  en: { eyebrow: 'A coding tutor in your language', title: 'Learn to code in your language', description: 'Ask about an error, a programming concept, or the code you’re working on. Replies are in English.', placeholder: 'Ask CodeSikho' },
+  hi: { eyebrow: 'आपकी भाषा में कोडिंग ट्यूटर', title: 'अपनी भाषा में कोडिंग सीखें', description: 'किसी error, programming concept या अपने code के बारे में पूछें। जवाब हिंदी में मिलेंगे।', placeholder: 'CodeSikho से पूछें' },
+  ta: { eyebrow: 'உங்கள் மொழியில் நிரலாக்க வழிகாட்டி', title: 'உங்கள் மொழியில் நிரலாக்கத்தைக் கற்றுக்கொள்ளுங்கள்', description: 'பிழை, நிரலாக்கக் கருத்து அல்லது உங்கள் code பற்றி கேளுங்கள். பதில்கள் தமிழில் கிடைக்கும்.', placeholder: 'CodeSikho-விடம் கேளுங்கள்' },
+  te: { eyebrow: 'మీ భాషలో కోడింగ్ బోధకుడు', title: 'మీ భాషలో కోడింగ్ నేర్చుకోండి', description: 'ఎర్రర్, ప్రోగ్రామింగ్ భావన లేదా మీ కోడ్ గురించి అడగండి. సమాధానాలు తెలుగులో వస్తాయి.', placeholder: 'CodeSikhoని అడగండి' },
+  bn: { eyebrow: 'আপনার ভাষায় কোডিং শিক্ষক', title: 'নিজের ভাষায় কোডিং শিখুন', description: 'কোনো error, programming concept বা আপনার code সম্পর্কে জিজ্ঞাসা করুন। উত্তর বাংলায় পাবেন।', placeholder: 'CodeSikho-কে জিজ্ঞাসা করুন' },
+  kn: { eyebrow: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿನ ಕೋಡಿಂಗ್ ಶಿಕ್ಷಕ', title: 'ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಕೋಡಿಂಗ್ ಕಲಿಯಿರಿ', description: 'ದೋಷ, ಪ್ರೋಗ್ರಾಮಿಂಗ್ ಪರಿಕಲ್ಪನೆ ಅಥವಾ ನಿಮ್ಮ ಕೋಡ್ ಬಗ್ಗೆ ಕೇಳಿ. ಉತ್ತರಗಳು ಕನ್ನಡದಲ್ಲಿ ಬರುತ್ತವೆ.', placeholder: 'CodeSikho ಅನ್ನು ಕೇಳಿ' },
+  ml: { eyebrow: 'നിങ്ങളുടെ ഭാഷയിലെ കോഡിംഗ് അധ്യാപകൻ', title: 'നിങ്ങളുടെ ഭാഷയിൽ കോഡിംഗ് പഠിക്കൂ', description: 'ഒരു പിശക്, പ്രോഗ്രാമിംഗ് ആശയം, അല്ലെങ്കിൽ നിങ്ങളുടെ കോഡിനെക്കുറിച്ച് ചോദിക്കൂ. മറുപടികൾ മലയാളത്തിൽ ലഭിക്കും.', placeholder: 'CodeSikho-യോട് ചോദിക്കൂ' },
 };
 /* ─── syntax highlighter ─────────────────────────────────── */
 function highlight(code, lang) {
