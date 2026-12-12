@@ -666,6 +666,39 @@ export default function App() {
     }
   };
 
+  const moveLockedChatToRecent = async (event, chat) => {
+    event.stopPropagation();
+    setOpenChatMenuId(null);
+    const recentChat = { ...chat, locked: false, encrypted: false };
+    const nextChats = [recentChat, ...chats.filter(item => item.id !== chat.id)];
+    try { localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats)); }
+    catch { setError('Could not move this chat to Recent chats because device storage is full.'); return; }
+    setChats(nextChats);
+    setUnlockedChats(previous => previous.filter(item => item.id !== chat.id));
+    setMsgs(chat.messages || []); setHistory(chat.history || []); setLang(chat.lang || 'en');
+    setActiveChatId(chat.id); setActiveChatTitle(chat.title || ''); setActiveLockedId(null); setLocked(false);
+    setLockedFolderOpen(false); setUnlockedChats([]); setPinKey(null);
+    setAnimateMessageId(null);
+    if (isMobile) setSidebar(false);
+  };
+
+  const renameLockedChat = async chat => {
+    setOpenChatMenuId(null);
+    const title = window.prompt('Rename chat', chat.title || 'New chat');
+    if (title === null) return;
+    const nextTitle = title.trim().slice(0, 80);
+    if (!nextTitle) return;
+    if (!pinKey) { setError('Open Locked chats with your PIN before renaming a chat.'); return; }
+    try {
+      const encrypted = await encryptChat({ ...chat, title: nextTitle }, pinKey);
+      const nextChats = chats.map(item => item.id === chat.id ? encrypted : item);
+      localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(nextChats));
+      setChats(nextChats);
+      setUnlockedChats(previous => previous.map(item => item.id === chat.id ? { ...item, title: nextTitle } : item));
+      if (activeLockedId === chat.id) setActiveChatTitle(nextTitle);
+    } catch { setError('Could not rename this locked chat on your device.'); }
+  };
+
   const submitPin = async event => {
     event.preventDefault();
     if (pinBusy) return;
@@ -815,7 +848,13 @@ export default function App() {
     setShareOpen(true);
   };
 
-  const pinChat = async chat => {
+  const togglePinnedChat = chat => {
+    setOpenChatMenuId(null);
+    const nextChats = chats.map(item => item.id === chat.id ? { ...item, pinned: !item.pinned } : item);
+    setChats(nextChats);
+  };
+
+  const lockChat = async chat => {
     setOpenChatMenuId(null);
     await loadChat(chat);
     beginPinEntry(pinMetadata ? 'lockChat' : 'setupLock');
@@ -937,11 +976,12 @@ export default function App() {
   /* ── Derived ── */
   const curLang   = languages.find(l => l.code === lang) || languages[0];
   const welcomeCopy = welcomeCopyByLanguage[lang] || welcomeCopyByLanguage.en;
-  const recentChats = chats.filter(chat => !chat.locked);
+  const pinnedChats = chats.filter(chat => !chat.locked && chat.pinned);
+  const recentChats = chats.filter(chat => !chat.locked && !chat.pinned);
   const normalizedSearch = chatSearch.trim().toLocaleLowerCase();
-  const filteredRecentChats = normalizedSearch
-    ? recentChats.filter(chat => `${chat.title || ''} ${(chat.messages || []).map(message => message.text || '').join(' ')}`.toLocaleLowerCase().includes(normalizedSearch))
-    : recentChats;
+  const matchesChatSearch = chat => `${chat.title || ''} ${(chat.messages || []).map(message => message.text || '').join(' ')}`.toLocaleLowerCase().includes(normalizedSearch);
+  const filteredPinnedChats = normalizedSearch ? pinnedChats.filter(matchesChatSearch) : pinnedChats;
+  const filteredRecentChats = normalizedSearch ? recentChats.filter(matchesChatSearch) : recentChats;
   const filteredUnlockedChats = normalizedSearch
     ? unlockedChats.filter(chat => `${chat.title || ''} ${(chat.messages || []).map(message => message.text || '').join(' ')}`.toLocaleLowerCase().includes(normalizedSearch))
     : unlockedChats;
@@ -994,13 +1034,56 @@ export default function App() {
                         <button className={`hist-item ${activeLockedId === chat.id ? 'active' : ''}`} onClick={() => loadLockedChat(chat)}>
                           <LockIcon locked/><span className="hist-title">{chat.title}</span>
                         </button>
-                        <button className="hist-del" onClick={event => deleteLockedChat(event, chat.id)} title="Delete locked chat" aria-label={`Delete locked chat ${chat.title}`}><TrashIcon/></button>
+                        <div className="chat-menu-wrap">
+                          <button type="button" className="hist-menu-trigger" onClick={event => { event.stopPropagation(); setOpenChatMenuId(id => id === chat.id ? null : chat.id); }} title="Chat options" aria-label={`Options for ${chat.title}`} aria-expanded={openChatMenuId === chat.id}><MoreIcon/></button>
+                          {openChatMenuId === chat.id && <div className="chat-options-menu" role="menu" aria-label={`${chat.title} options`}>
+                            <button type="button" role="menuitem" onClick={() => { setOpenChatMenuId(null); void shareChat(chat); }}><ShareIcon/>Share</button>
+                            <button type="button" role="menuitem" onClick={() => void renameLockedChat(chat)}><span className="chat-menu-rename-icon">Aa</span>Rename chat</button>
+                            <button type="button" role="menuitem" onClick={event => void moveLockedChatToRecent(event, chat)}><ChatIcon/>Unlock chat</button>
+                            <button type="button" role="menuitem" className="danger" onClick={event => { setOpenChatMenuId(null); deleteLockedChat(event, chat.id); }}><TrashIcon/>Delete</button>
+                          </div>}
+                        </div>
                       </div>
                     )) : <p className="saved-empty">{normalizedSearch ? 'No locked chats match your search.' : 'Locked chats will appear here.'}</p>}
                     <button className="folder-close" onClick={openLockedFolder}>Lock folder</button>
                   </div>
                 )}
               </section>
+
+              {filteredPinnedChats.length > 0 && <>
+                <p className="aside-label">Pinned chats</p>
+                {filteredPinnedChats.map(chat => {
+                  const savedAnswers = (chat.messages || []).filter(message => message.role === 'ai' && message.bookmarked);
+                  const savedOpen = expandedSavedChats.has(chat.id);
+                  return <div key={chat.id} className="chat-tree-item">
+                    <div className="hist-item-row">
+                      <button className={`hist-item ${activeChatId === chat.id ? 'active' : ''}`} onClick={() => loadChat(chat)}>
+                        <ChatIcon/><span className="hist-title">{chat.title}</span>
+                      </button>
+                      <div className="chat-menu-wrap">
+                        <button type="button" className="hist-menu-trigger" onClick={event => { event.stopPropagation(); setOpenChatMenuId(id => id === chat.id ? null : chat.id); }} title="Chat options" aria-label={`Options for ${chat.title}`} aria-expanded={openChatMenuId === chat.id}><MoreIcon/></button>
+                        {openChatMenuId === chat.id && <div className="chat-options-menu" role="menu" aria-label={`${chat.title} options`}>
+                          <button type="button" role="menuitem" onClick={() => { setOpenChatMenuId(null); void shareChat(chat); }}><ShareIcon/>Share</button>
+                          <button type="button" role="menuitem" onClick={() => renameChat(chat)}><span className="chat-menu-rename-icon">Aa</span>Rename chat</button>
+                          <button type="button" role="menuitem" onClick={() => togglePinnedChat(chat)}><BookmarkIcon filled/>Unpin chat</button>
+                          <button type="button" role="menuitem" onClick={() => void lockChat(chat)}><LockIcon/>Lock chat</button>
+                          <button type="button" role="menuitem" className="danger" onClick={event => { setOpenChatMenuId(null); deleteChat(event, chat.id); }}><TrashIcon/>Delete</button>
+                        </div>}
+                      </div>
+                    </div>
+                    {savedAnswers.length > 0 && activeChatId === chat.id && <div className="saved-tree">
+                      <button className="saved-tree-trigger" onClick={() => toggleSavedAnswers(chat.id)} aria-expanded={savedOpen}>
+                        <ChevronIcon/><BookmarkIcon filled/><span>Saved answers</span><span className="saved-count">{savedAnswers.length}</span>
+                      </button>
+                      {savedOpen && <div className="saved-tree-children">{savedAnswers.map(message => (
+                        <button key={message.id} className="saved-answer" onClick={() => openSavedAnswer(chat, message.id)} title={message.text.replace(/\s+/g, ' ')}>
+                          <span>{message.text.replace(/\s+/g, ' ').slice(0, 62)}{message.text.length > 62 ? '…' : ''}</span>
+                        </button>
+                      ))}</div>}
+                    </div>}
+                  </div>;
+                })}
+              </>}
 
               {filteredRecentChats.length > 0 ? (
                 <>
@@ -1019,7 +1102,8 @@ export default function App() {
                           {openChatMenuId === chat.id && <div className="chat-options-menu" role="menu" aria-label={`${chat.title} options`}>
                             <button type="button" role="menuitem" onClick={() => { setOpenChatMenuId(null); void shareChat(chat); }}><ShareIcon/>Share</button>
                             <button type="button" role="menuitem" onClick={() => renameChat(chat)}><span className="chat-menu-rename-icon">Aa</span>Rename chat</button>
-                            <button type="button" role="menuitem" onClick={() => void pinChat(chat)}><LockIcon/>Pin chat</button>
+                            <button type="button" role="menuitem" onClick={() => togglePinnedChat(chat)}><BookmarkIcon filled/>Pin chat</button>
+                            <button type="button" role="menuitem" onClick={() => void lockChat(chat)}><LockIcon/>Lock chat</button>
                             <button type="button" role="menuitem" className="danger" onClick={event => { setOpenChatMenuId(null); deleteChat(event, chat.id); }}><TrashIcon/>Delete</button>
                           </div>}
                         </div>
