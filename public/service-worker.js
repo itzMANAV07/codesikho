@@ -1,4 +1,4 @@
-const CACHE_NAME = 'codesikho-shell-v2';
+const CACHE_NAME = 'codesikho-shell-v3';
 const SHELL_URLS = ['/', '/manifest.json', '/favicon.svg', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', event => {
