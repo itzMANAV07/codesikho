@@ -1,5 +1,5 @@
-const CACHE_NAME = 'codesikho-shell-v4';
-const SHELL_URLS = ['/', '/manifest.json', '/manifest-light.json', '/manifest-dark.json', '/favicon.svg', '/logo192.png', '/logo512.png'];
+const CACHE_NAME = 'codesikho-shell-v5';
+const SHELL_URLS = ['/', '/launch-theme.js', '/favicon.svg', '/logo192.png', '/logo512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting()));

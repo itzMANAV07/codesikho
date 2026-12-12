@@ -9,35 +9,27 @@
     <meta name="theme-color" content="#f6f5f0" />
     <meta name="description" content="Ask about coding errors, programming concepts, and code in the language you learn best." />
     <link rel="apple-touch-icon" href="/logo192.png" />
-    <link id="app-manifest" rel="manifest" href="/manifest-light.json" />
-    <script>
-      (() => {
-        let mode = 'system';
-        try { mode = JSON.parse(localStorage.getItem('codesikho.theme.v1') || '"system"'); } catch {}
-        const applyTheme = () => {
-          const dark = mode === 'dark' || (mode === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches || false));
-          const color = dark ? '#171b18' : '#f6f5f0';
-          document.documentElement.dataset.appTheme = dark ? 'dark' : 'light';
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
-          document.getElementById('app-manifest')?.setAttribute('href', dark ? '/manifest-dark.json' : '/manifest-light.json');
-        };
-        if (!['system', 'light', 'dark'].includes(mode)) mode = 'system';
-        applyTheme();
-        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
-        window.addEventListener('storage', event => { if (event.key === 'codesikho.theme.v1') { try { mode = JSON.parse(event.newValue || '"system"'); } catch { mode = 'system'; } applyTheme(); } });
-      })();
-    </script>
+    <script src="/launch-theme.js"></script>
     <style>
       :root { color-scheme:light; background:#f6f5f0; }
       :root[data-app-theme="dark"] { color-scheme:dark; background:#171b18; }
       html,body,#root { min-height:100%; background:inherit; }
       @media (prefers-color-scheme:dark) { :root:not([data-app-theme="light"]) { color-scheme:dark; background:#171b18; } }
+      #launch-screen { position:fixed; inset:0; z-index:9999; display:grid; place-items:center; background:#f6f5f0; color:#356b4b; opacity:1; transition:opacity .22s ease,visibility .22s ease; }
+      :root[data-app-theme="dark"] #launch-screen { background:#171b18; color:#91bf91; }
+      #launch-screen.leaving { visibility:hidden; opacity:0; pointer-events:none; }
     </style>
     <title>CodeSikho — Learn to code in your language</title>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run CodeSikho.</noscript>
     <div id="root"></div>
+    <div id="launch-screen" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="72" height="72" fill="none">
+        <path d="M5 7.5c4.1-.8 7.5.1 11 2.5v15c-3.5-2.4-6.9-3.3-11-2.5v-15Zm22 0c-4.1-.8-7.5.1-11 2.5v15c3.5-2.4 6.9-3.3 11-2.5v-15Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="m11 14-2 2 2 2m10-4 2 2-2 2m-3-5-2 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
     <script type="module" src="/src/index.jsx"></script>
   </body>
 </html>

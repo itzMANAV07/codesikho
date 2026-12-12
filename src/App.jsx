@@ -421,8 +421,16 @@ export default function App() {
     const splashColor = dark ? '#171b18' : '#f6f5f0';
     document.documentElement.dataset.appTheme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', splashColor);
-    document.querySelector('link[rel="manifest"]')?.setAttribute('href', dark ? '/manifest-dark.json' : '/manifest-light.json');
+    document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest.json?theme=${dark ? 'dark' : 'light'}`);
+    try { document.cookie = `codesikho-app-theme=${dark ? 'dark' : 'light'}; Max-Age=31536000; Path=/; SameSite=Lax; Secure`; } catch { /* Theme still applies locally if cookies are disabled. */ }
   }, [dark]);
+  useEffect(() => {
+    const launchScreen = document.getElementById('launch-screen');
+    if (!launchScreen) return;
+    const frame = window.requestAnimationFrame(() => launchScreen.classList.add('leaving'));
+    const timer = window.setTimeout(() => launchScreen.remove(), 260);
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, []);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.chatBackground, JSON.stringify(chatBackground)); } catch { /* Storage may be disabled. */ } }, [chatBackground]);
   useEffect(() => { try { localStorage.removeItem('codesikho.chatImage.v1'); } catch { /* Ignore unavailable local storage. */ } }, []);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEYS.pin, JSON.stringify(pinMetadata)); } catch { /* Keep PIN settings local to this browser. */ } }, [pinMetadata]);
@@ -1040,8 +1048,10 @@ export default function App() {
               <div className="home-kicker"><span className="home-mark"><Logo size={21}/></span> {welcomeCopy.eyebrow}</div>
               <h1 className="home-title">{welcomeCopy.title}</h1>
               <p className="home-sub">{welcomeCopy.description}</p>
+              {error && <div className="error-banner home-error"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
+            </div>
 
-              <div className="composer home-composer">
+            <div className="composer home-composer">
                 <AttachmentTray items={attachments} onRemove={removeAttachment}/>
                 <div className="composer-box">
                   <label className={`attach-button ${loading ? 'disabled' : ''}`} title="Attach up to 3 PDF, Word, text, Markdown, or CSV files">
@@ -1072,10 +1082,6 @@ export default function App() {
                       {inputLeft}
                     </span>
                 </div>}
-              </div>
-
-              {error && <div className="error-banner home-error"><span>{error}</span><button onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}
-
             </div>
           </div>
         )}

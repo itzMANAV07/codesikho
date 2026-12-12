@@ -26,6 +26,23 @@ const errorResponse = (message, status) => new Response(JSON.stringify({ error: 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/manifest.json' && request.method === 'GET') {
+      const baseResponse = await env.ASSETS.fetch(request);
+      if (!baseResponse.ok) return addSecurityHeaders(baseResponse);
+      let manifest;
+      try { manifest = await baseResponse.clone().json(); }
+      catch { return addSecurityHeaders(baseResponse); }
+      const requestedTheme = url.searchParams.get('theme');
+      const prefersDark = requestedTheme === 'dark' || (requestedTheme !== 'light' && /(?:^|;\s*)codesikho-app-theme=dark(?:;|$)/.test(request.headers.get('Cookie') || ''));
+      const color = prefersDark ? '#171b18' : '#f6f5f0';
+      manifest.theme_color = color;
+      manifest.background_color = color;
+      const headers = new Headers(baseResponse.headers);
+      headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
+      headers.set('Cache-Control', 'private, no-store');
+      headers.set('Vary', 'Cookie');
+      return addSecurityHeaders(new Response(JSON.stringify(manifest), { status: 200, headers }));
+    }
     if (url.pathname !== '/api/chat') return addSecurityHeaders(await env.ASSETS.fetch(request));
     if (!['POST', 'OPTIONS'].includes(request.method)) return errorResponse('Method not allowed', 405);
     const origin = request.headers.get('Origin');
